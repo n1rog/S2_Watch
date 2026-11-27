@@ -486,6 +486,10 @@ class MainWindow(QMainWindow):
             checkbox.stateChanged.connect(self.map_filters_changed)
             self.map_category_filters[category] = checkbox
             map_filter_layout.addWidget(checkbox)
+        self.map_outages_only = QCheckBox("Power outages only (the ⚡ markers)")
+        self.map_outages_only.setChecked(self.store.get_setting("map.filter.outages_only", "0") == "1")
+        self.map_outages_only.stateChanged.connect(self.map_filters_changed)
+        map_filter_layout.addWidget(self.map_outages_only)
         self.geocoding_enabled = QCheckBox("Enable place-name geocoding (sends place names to OpenStreetMap)")
         self.geocoding_enabled.setChecked(self.store.get_setting("geocoding.enabled", "0") == "1")
         self.geocoding_enabled.stateChanged.connect(self.geocoding_setting_changed)
@@ -2145,6 +2149,8 @@ class MainWindow(QMainWindow):
                 f"map.filter.category.{category}",
                 "1" if checkbox.isChecked() else "0",
             )
+        self.store.set_setting("map.filter.outages_only", "1" if self.map_outages_only.isChecked() else "0")
+        self.map_view.set_outages_only(self.map_outages_only.isChecked())
         self.map_view.set_filters(applications, kinds, categories)
         # The lists under the map follow the same source and category ticks as the markers.
         self.refresh_map_events()

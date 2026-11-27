@@ -16,6 +16,8 @@ from s2_watch.geo import maidenhead_to_coordinates
 from s2_watch.locating import LocationResolver
 from s2_watch.overlays import only_listed_aircraft
 from s2_watch.geocoding import NominatimGeocoder
+from s2_watch.dedup import record_text
+from s2_watch.outages import customers_out, power_outage, power_restored
 
 try:
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -108,6 +110,7 @@ class MapView(QWidget):
         self._locations: list[dict[str, object]] = []
         self._source_counts: dict[str, int] = {}     # markers kept per source application
         self._show_exercise = True        # off outside an exercise: drill markers are hidden
+        self._outages_only = False        # "Power outages only": the bolts, nothing else
         self._enabled_applications: set[str] | None = None
         self._enabled_kinds = {"station", "news", "region"}
         self._resolver = LocationResolver()
@@ -278,6 +281,11 @@ class MapView(QWidget):
         if locations is None:
             locations = self._resolver.resolve(message)
         always = message.fields.get("type") in world.ALWAYS_COVERED_TYPES
+        # A power outage is a lightning bolt, larger for more customers out, grey once power is back.
+        words = record_text(message.raw_content)
+        outage = power_outage(words)
+        customers = customers_out(words) if outage else None
+        restored = outage and power_restored(words)
         for location in locations:
             if station and (location.lat, location.lon) == station:
                 continue  # a StatRep's area is the station marker already shown
@@ -296,6 +304,9 @@ class MapView(QWidget):
                     "message_id": str(id(message)),
                     "dimmed": dimmed,
                     "exercise": drill,
+                    "outage": outage,
+                    "customers": customers or 0,
+                    "restored": restored,
                     "area": None if always else world.location_area(location),
                 }
             )
@@ -373,6 +384,12 @@ class MapView(QWidget):
             self._show_exercise = show
             self._render()
 
+    def set_outages_only(self, only: bool) -> None:
+        """Show only power-outage markers (the lightning bolts), or everything the filters allow."""
+        if only != self._outages_only:
+            self._outages_only = only
+            self._render()
+
     def coverage_changed(self) -> None:
         """Show only the markers in the operator's coverage (Configuration → Coverage)."""
         self._render()
@@ -383,6 +400,7 @@ class MapView(QWidget):
             if (
                 world.covers(location.get("area"))
                 and (self._show_exercise or not location.get("exercise"))
+                and (not self._outages_only or bool(location.get("outage")))
                 and
                 (self._enabled_applications is None
                  or location["application"] in self._enabled_applications)
@@ -474,6 +492,8 @@ html,body,#map{{height:100%;margin:0}}
 .radar-stamp .radar-step{{margin-left:4px;font-variant-numeric:tabular-nums}}
 .region-label{{background:none;border:none}}
 .region-label span{{display:block;transform:translate(-50%,-50%);white-space:nowrap;font:bold 13px sans-serif;color:#263238;text-shadow:0 0 3px white,0 0 3px white,0 0 3px white}}
+.category-marker span.outage{{background:#f2a900;color:#3b2a00;border-color:#5d4037}}
+.category-marker span.outage.restored{{background:#b0b0b0;color:#555;opacity:0.75}}
 .category-marker span.exercise{{border-color:{exercise};box-shadow:0 0 0 3px {exercise},0 1px 6px #333;position:relative}}
 .category-marker span.exercise:after{{content:'EX';position:absolute;top:-9px;right:-14px;background:{exercise};color:white;font:bold 9px sans-serif;padding:1px 3px;border-radius:3px;border:1px solid white}}
 .stack-cluster span{{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;color:white;font:bold 13px sans-serif;border:3px solid white;box-shadow:0 0 0 2px rgba(0,0,0,.35),0 1px 5px #555}}
@@ -493,9 +513,15 @@ let mapBridge = null;
 if (typeof QWebChannel !== 'undefined') {{
   new QWebChannel(qt.webChannelTransport, channel => {{ mapBridge = channel.objects.mapBridge; }});
 }}
-function markerIcon(category, exercise) {{
-  const spec=categoryIcons[category] || categoryIcons["routine"];
-  return L.divIcon({{className:"category-marker",html:'<span'+(exercise ? ' class="exercise"' : '')+' style="background:'+spec[1]+'">'+spec[0]+'</span>',iconSize:[26,26],iconAnchor:[13,13]}});
+function markerIcon(p) {{
+  const spec=categoryIcons[p.category] || categoryIcons["routine"];
+  if (p.outage && p.category !== 'routine') {{
+    // A power outage: a bolt, 26 px, 32 from 10,000 customers out, 38 from 100,000; grey once restored.
+    const size = p.customers >= 100000 ? 38 : p.customers >= 10000 ? 32 : 26;
+    const classes = ['outage'].concat(p.exercise ? ['exercise'] : [], p.restored ? ['restored'] : []).join(' ');
+    return L.divIcon({{className:"category-marker",html:'<span class="'+classes+'" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.6)+'px">⚡</span>',iconSize:[size+4,size+4],iconAnchor:[size/2+2,size/2+2]}});
+  }}
+  return L.divIcon({{className:"category-marker",html:'<span'+(p.exercise ? ' class="exercise"' : '')+' style="background:'+spec[1]+'">'+spec[0]+'</span>',iconSize:[26,26],iconAnchor:[13,13]}});
 }}
 const map=L.map('map').setView([39.5,-98.35],4);
 // Offline base map: bundled vector data drawn beneath the online tiles, so it shows
@@ -1161,7 +1187,9 @@ function updateOverlayLegend() {{
       const spec = categoryIcons[category];
       return '<div><em style="background:' + spec[1] + '">' + spec[0] + '</em>' + escapeHtml(category === 'routine' ? 'Routine' : category) + '</div>';
     }}).join('') + '</div><div class="note"><em class="stack" style="background:' + categoryIcons['Crime'][1] +
-      '">3</em>Reports in one spot, in the colour of the most common category</div>');
+      '">3</em>Reports in one spot, in the colour of the most common category</div>' +
+      '<div class="note"><em style="background:#f2a900;color:#3b2a00">⚡</em>Power outage: larger for 10,000 and ' +
+      '100,000 customers out; grey once power is back</div>');
   }}
   if (overlayState.nws) {{
     const counts = nwsDrawn;
@@ -1243,7 +1271,7 @@ document.addEventListener('click', function(event) {{
   else mapBridge.show_reports(button.dataset.id);
 }});
 function addMarker(p) {{
-  const marker = L.marker([p.lat,p.lon],{{icon:markerIcon(p.category, p.exercise), opacity: p.dimmed ? 0.4 : 1}}).bindPopup(summaryPopup(p));
+  const marker = L.marker([p.lat,p.lon],{{icon:markerIcon(p), opacity: p.dimmed ? 0.4 : 1}}).bindPopup(summaryPopup(p));
   marker.location = p;
   marker.on('click', function() {{
     flashMarker(marker);
@@ -1284,7 +1312,7 @@ function setLocations(locations) {{
       marker.setOpacity(p.dimmed ? 0.4 : 1);
     }} else if (marker.location.category !== p.category) {{
       marker.location = p;
-      marker.setIcon(markerIcon(p.category, p.exercise));
+      marker.setIcon(markerIcon(p));
       marker.setOpacity(p.dimmed ? 0.4 : 1);
       if (!marker.isPopupOpen()) marker.setPopupContent(summaryPopup(p));
       recoloured.push(marker);

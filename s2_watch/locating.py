@@ -35,6 +35,7 @@ from s2_watch.geo import (
 )
 from s2_watch.dedup import strip_envelope
 from s2_watch.geocoding import GeocodingError
+from s2_watch.outages import utility_place
 from s2_watch.towns import find_town
 from s2_watch.models import Message
 
@@ -55,6 +56,27 @@ _STATE_PREFIX = re.compile(r"^\s*([A-Z]{2})(?:\s*/\s*[A-Z]{2})*\s*[-–—:]")
 # In StatReps and CommStat status lines (",EM12JV,1,X23,+,TX USUAL RIG") the state
 # opens the text even without punctuation.
 _STATE_WORD_PREFIX = re.compile(r"^\s*([A-Z]{2})\s+[A-Z]")
+# A state's code on its own, in a headline: "84,000 without power in MD", "across VA", "NJ storm
+# aftermath". Codes that are common words or other things ("IN", "OR", "ME", "OK", "LA" for Los
+# Angeles, "MS", "CO." for county...) never count this way.
+_LOOSE_CODES = ("AK AZ AR CA CT DC FL GA IA IL KS KY MA MD MI MN MO NC ND NH NJ NM NV NY PA RI SC SD TN TX UT VA "
+                "VT WA WI WV WY").split()
+_LOOSE_STATE = re.compile(r"\b(?:IN|ACROSS|THROUGHOUT|AROUND|ALL\s+OVER|(?:NORTHERN|SOUTHERN|EASTERN|WESTERN|CENTRAL)"
+                          r"|PARTS\s+OF)\s+(" + "|".join(_LOOSE_CODES) + r")\b(?!['-]|\s*&)")
+# The Associated Press's abbreviations, with their dot: "across eastern Pa.", "in N.J.", "Calif.".
+AP_STATES = {"ALA": "AL", "ARIZ": "AZ", "ARK": "AR", "CALIF": "CA", "COLO": "CO", "CONN": "CT", "DEL": "DE",
+             "FLA": "FL", "GA": "GA", "ILL": "IL", "IND": "IN", "KAN": "KS", "KY": "KY", "LA": "LA", "MD": "MD",
+             "MASS": "MA", "MICH": "MI", "MINN": "MN", "MISS": "MS", "MO": "MO", "MONT": "MT", "NEB": "NE",
+             "NEV": "NV", "N.H": "NH", "N.J": "NJ", "N.M": "NM", "N.Y": "NY", "N.C": "NC", "N.D": "ND",
+             "OKLA": "OK", "ORE": "OR", "PA": "PA", "R.I": "RI", "S.C": "SC", "S.D": "SD", "TENN": "TN",
+             "VT": "VT", "VA": "VA", "WASH": "WA", "W.VA": "WV", "WIS": "WI", "WYO": "WY"}
+_AP_STATE = re.compile(r"\b(?:IN|ACROSS|THROUGHOUT|AROUND|ALL\s+OVER|(?:NORTHERN|SOUTHERN|EASTERN|WESTERN|CENTRAL)"
+                       r"|PARTS\s+OF)\s+(" + "|".join(re.escape(code) for code in sorted(AP_STATES, key=len, reverse=True))
+                       + r")\.(?!\w)")
+# At a headline's start, not codes that often begin one as something else ("PA system", "VA hospital",
+# "MD Anderson", "CT scan", "MA degree").
+_LEADING_STATE = re.compile(r"^\s*(" + "|".join(code for code in _LOOSE_CODES if code not in {"PA", "VA", "MD", "CT", "MA", "DC"})
+                            + r")\s+(?=[A-Z]{3})")
 _STATUS_LINE = re.compile(r",[A-R]{2}[0-9]{2}(?:[A-X]{2})?,\d+,[A-Z0-9]{3},", re.IGNORECASE)
 # Words that continue a longer (often Spanish) place name after a US town's name.
 _NAME_CONTINUATIONS = {"DEL", "DE", "LA", "LAS", "LOS", "EL", "DA", "DO", "DI"}
@@ -501,11 +523,21 @@ class LocationResolver:
             prefix = _STATE_WORD_PREFIX.match(body)
         if prefix and prefix.group(1) in g.state_names:
             states.append(prefix.group(1))
+        if fields.get("type", "").upper() == "NEWS":
+            states.extend(match.group(1) for match in _LOOSE_STATE.finditer(upper))
+            states.extend(AP_STATES[match.group(1)] for match in _AP_STATE.finditer(upper))
+            leading = _LEADING_STATE.match(upper)
+            if leading:
+                states.append(leading.group(1))
         field_state = fields.get("state", "").strip().upper()
         if field_state in g.state_names:
             states.append(field_state)
         elif field_state in g.state_by_name:
             states.append(g.state_by_name[field_state])
+        # A power company that serves one state says where a story is that names no state ("PECO").
+        utility = utility_place(upper)
+        if utility and not states:
+            states.append(utility[0])
         references = extract_mars_region_references(text, fields)
         suffix_states = [state for region, state in references
                          if state and g.state_region.get(state) == region]
@@ -516,6 +548,7 @@ class LocationResolver:
             "regions": regions,
             "references": references,
             "city_state_pairs": city_state_pairs,
+            "utility": utility,
         }
 
     def _allowed(self, context: dict, state: str) -> bool:
@@ -678,6 +711,10 @@ class LocationResolver:
                         f"{county['name']} {county['kind']}, {county['state']}", county["state"],
                     ))
                 break
+        utility = context.get("utility")
+        if not found and utility and utility[1] and self._allowed(context, utility[0]):
+            # Nothing nearer named: the middle of the utility's area ("PECO area (Philadelphia, PA)").
+            found.append(ResolvedLocation("county", *utility[1], utility[2], utility[0]))
         return found
 
     def _state(self, upper, text, fields, context, message):

@@ -18,7 +18,24 @@ Click an aircraft for its details and country of registration.</td></tr>
 <tr><td>Online map tiles</td><td>OpenStreetMap; off (or offline) uses the built-in base map: detailed for North America,
 coarse land and borders elsewhere</td></tr>
 <tr><td>Source applications / categories</td><td>Hide a source or a category: its markers, and its rows in the lists under the map (Events and Reports)</td></tr>
+<tr><td>Power outages only (the ⚡ markers)</td><td>Only the power-outage markers, so an outage's spread is easy to see (the lists under the map are unchanged)</td></tr>
 </table>
+<h2>Power outages</h2>
+<p>A report about a power outage is a <b>⚡ lightning bolt</b> on an amber marker instead of the Infrastructure gear. It is
+larger when the report says 10,000 customers or more are out, and larger again from 100,000 ("62K remain without power",
+"Schuylkill County power outages climb to 9,635"); when a report gives the number still out and the peak, the number still
+out counts. A report saying power is back ("Power restored to nearly 2,000 people") is a grey bolt.</p>
+<p>Outage stories often name only the power company. S2 Watch knows the utilities that serve one state or one area: PECO is
+the Philadelphia area, JCP&amp;L is New Jersey, Oncor is Texas, Pepco is Washington, DC, Ameren Missouri is St. Louis, and 70 more
+(78 in all). A story naming one is placed in that area when it names nothing nearer, and a town it names is looked for in that
+state ("Oncor reports 2,000 without power in south Tyler" is Tyler, Texas). Utilities serving several states (Duke, Xcel,
+Entergy, FirstEnergy, National Grid, Eversource) don't place a story alone. A state's code on its own counts too, after
+<i>in</i>, <i>across</i> or <i>throughout</i> ("84,000 without power in MD", "across eastern Pa.", "in N.J."), and at the start of
+a headline ("NJ storm aftermath…"), except codes that are usually something else (IN, OR, OK, ME, LA…; PA, VA, MD and CT at the
+start).</p>
+<div class="example"><p><b>What isn't placed.</b> Townships (Toms River, Brick, Edison, Marple) aren't in the bundled town list,
+and a county name several states share ("Mercer Co.", "Middlesex Co.") needs its state in the story. Turn on place-name
+geocoding (<b>Configuration → Display…</b>) or use <b>fix location</b> in the event panel; tick <b>Remember</b> and the name is placed from then on.</p></div>
 <div class="example"><p><b>Example: saving data.</b> The aircraft layer uses about 3–4 GB of internet data a day while civilian aircraft are
 shown. Untick <b>Civilian</b> (and Medevac if you don't need it) to keep only military and emergencies, or turn aircraft off.</p></div>
 <p>To follow particular aircraft, type them in the box beside <b>Civilian</b>, <b>Military</b> or <b>Medevac</b>: tail

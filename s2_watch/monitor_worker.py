@@ -104,6 +104,15 @@ class MonitorWorker(QObject):
             self.store.raise_to_high(lambda message: bool(national_marks(message.raw_content))
                                      and rules.analyze(message).urgency == "high")
             self.store.set_setting("migrations.ground_stops", "1")
+        # Once: power outages were grouped with anything nearby (a gas leak, a water main break)
+        # and stories with no place into one "Without power" event, and advertisements were news
+        # (before 0.65.0). Ads become routine (kept in Reports and History); outages are grouped again.
+        if self.store.get_setting("migrations.power_outages") != "1":
+            from s2_watch.outages import not_news, power_outage
+
+            self.store.make_routine(lambda message: not_news(message.raw_content))
+            self.store.ungroup(since, lambda _incident, text: power_outage(text))
+            self.store.set_setting("migrations.power_outages", "1")
         for report_id, message, category, summary in self.store.reports_needing_events(since):
             locations = self.resolver.resolve(message)
             text = f"{readable_text(message)} {summary}"

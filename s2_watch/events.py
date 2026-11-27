@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from s2_watch.corroboration import hazards as hazard_families
+from s2_watch.outages import POWER_MARK, power_outage
 
 EVENT_GAP = timedelta(hours=48)       # a report this long after the last one starts a new event
 DEFAULT_RADIUS_KM = 100
@@ -23,6 +24,9 @@ SPECIFIC_LEVELS = {"precise", "city", "county", "grid"}
 EPISODE_GAP = timedelta(hours=12)    # an airport's ground stops this far apart are separate episodes
 NATIONAL_GAP = timedelta(hours=24)    # coverage of one nationwide stoppage, this long after the last story
 INCIDENT_GAP = timedelta(days=30)     # a named fire is one event however long it burns
+OUTAGE_RADIUS_KM = 100              # power outages this close are one area's outage
+OUTAGE_GAP = timedelta(hours=24)    # an area's outage with no news this long is over; the next is another
+OUTAGE_STORY_GAP = timedelta(hours=24)   # stories naming no place: one regional story within this of the first
 SINGLE_SOURCE_AFTER = timedelta(hours=2)   # unconfirmed this long from one source: say so
 STALE_AFTER = timedelta(hours=12)     # no reports this long: the event shows as quiet (Display setting)
 
@@ -275,12 +279,14 @@ def national_marks(text: str) -> set[str]:
 
 def incident_marks(text: str) -> set[str]:
     """A crime report's kind ("shooting"), its casualty count ("count:4", "count:many") and
-    whether it's a big incident ("major": an active shooter, an officer killed); and
-    "national:…" for a nationwide stoppage (``national_marks``)."""
+    whether it's a big incident ("major": an active shooter, an officer killed);
+    "national:…" for a nationwide stoppage (``national_marks``); POWER_MARK for a power outage
+    that isn't a crime story."""
     lowered = text.lower()
+    outage = {POWER_MARK} if power_outage(text) else set()
     marks = {kind for kind, pattern in _KINDS.items() if pattern.search(lowered)}
     if not marks:
-        return national_marks(text)
+        return national_marks(text) | outage
     counts = {int(word) if word.isdigit() else _NUMBERS[word]
               for word in (match.group(1) or match.group(2) for match in _COUNT.finditer(lowered))}
     counts = {count for count in counts if 2 <= count <= 500}
@@ -401,6 +407,12 @@ def belongs(candidate: EventCandidate, category: str, hazards: set[str], place: 
         return seen - candidate.last_seen <= NATIONAL_GAP and candidate.first_seen - seen <= NATIONAL_GAP
     if seen - candidate.last_seen > EVENT_GAP or candidate.first_seen - seen > EVENT_GAP:
         return False
+    # Infrastructure only: a storm (Climate) event's stories mention outages or don't.
+    outage = category == "Infrastructure" and POWER_MARK in (marks or set())
+    if category == "Infrastructure" and outage != (POWER_MARK in candidate.marks):
+        return False   # outages go with outages: not into a gas leak or a flood nearby, nor a water main break
+    if outage:
+        return seen - candidate.last_seen <= OUTAGE_GAP and _same_outage(candidate, place, seen)
     if candidate.hazards and hazards and not candidate.hazards & hazards:
         return False   # a flood and a fire in one county are two events
     shared = candidate.hazards & hazards
@@ -423,6 +435,18 @@ def belongs(candidate: EventCandidate, category: str, hazards: set[str], place: 
         return len(common) >= 0.6 * min(len(candidate.terms), len(terms or set()))
     # Only a state is known for one side: same state and the same kind of hazard.
     return bool(shared) and bool(place.state) and place.state == candidate.place.state
+
+
+def _same_outage(candidate: EventCandidate, place: Place, seen: datetime) -> bool:
+    """Power outages in one area: within OUTAGE_RADIUS_KM of each other, or in one state when
+    either is placed only by its state. Stories that give no place at all ("600,000 without power
+    on the East Coast") are one story only within OUTAGE_STORY_GAP of the first, so a month of
+    unrelated small outages never becomes one event."""
+    if candidate.place.has_point and place.has_point:
+        return distance_km(candidate.place.lat, candidate.place.lon, place.lat, place.lon) <= OUTAGE_RADIUS_KM
+    if place.state or candidate.place.state:
+        return place.state == candidate.place.state
+    return not (place.has_point or candidate.place.has_point) and abs(seen - candidate.first_seen) <= OUTAGE_STORY_GAP
 
 
 def choose_event(candidates: list[EventCandidate], category: str, hazards: set[str], place: Place,

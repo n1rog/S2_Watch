@@ -22,7 +22,7 @@ def test_marks_say_what_kind_of_crime_and_how_big() -> None:
     assert "past" in incident_marks("Truck driver sentenced for shooting into car")
     assert "past" in incident_marks("Estate sues bar following 2023 Bend shooting")
     assert "another" in incident_marks("Police report another early morning shooting in Spartanburg")
-    assert incident_marks("Power outage in North Platte") == set()
+    assert incident_marks("Power outage in North Platte") == {"outage:power"}   # not a crime; an outage (events.belongs)
 
 
 def add(store, text, place, minutes, category="Crime"):

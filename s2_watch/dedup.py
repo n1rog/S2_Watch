@@ -7,6 +7,7 @@ stations relay it with their own call signs and relay paths in front. Under that
 envelope removed, within ``DUPLICATE_WINDOW`` of each other.
 """
 
+import json
 import re
 from datetime import timedelta
 
@@ -43,8 +44,23 @@ _ANYWHERE = [
 _ANYWHERE_ANY_CASE = [re.compile(pattern.pattern, re.IGNORECASE) for pattern in _ANYWHERE]
 
 
+def record_text(text: str) -> str:
+    """A JS8Call message read from its network API is its whole record ({"CMD": ..., "FREQ": ...,
+    "TEXT": "WA0AW: @MAGNET ,EM48SM,... POWER OUTAGE BALLWIN MO..."}): its TEXT. Other text as is."""
+    stripped = text.strip()
+    if stripped.startswith("{") and '"TEXT"' in stripped:
+        try:
+            record = json.loads(stripped)
+        except ValueError:
+            return text
+        if isinstance(record, dict) and isinstance(record.get("TEXT"), str):
+            return record["TEXT"]
+    return text
+
+
 def strip_envelope(text: str) -> str:
     """The report with its radio envelope removed, keeping the original capitalisation."""
+    text = record_text(text)
     # Match on an upper-cased copy (same length) and cut the original at the same places.
     start, end = 0, len(text)
     # A relayed message can carry the envelope more than once ("W5TTA: N1MAG> K7RIE ...").

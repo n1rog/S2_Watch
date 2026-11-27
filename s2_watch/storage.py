@@ -9,6 +9,7 @@ from pathlib import Path
 from s2_watch.analysis.base import AnalysisResult
 from s2_watch.dedup import DUPLICATE_WINDOW, report_text, same_report
 from s2_watch.models import Message, WatchForm
+from s2_watch.outages import POWER_MARK
 
 URGENCY_RANK = {"low": 0, "medium": 1, "high": 2}
 # Report triage status, set by the operator: one per report ("" = not yet reviewed).
@@ -267,6 +268,7 @@ class SQLiteStore:
         self._remove_repeated_messages()
         self._repair_future_times()
         self._retire_weak_outages()
+        self._repair_record_texts()
         self.connection.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS messages_source_key ON messages(source_key)"
         )
@@ -333,6 +335,39 @@ class SQLiteStore:
                                     {(report_id,) for _message, report_id in weak if report_id is not None})
         self.connection.commit()
         self.set_setting("repair.weak_outages", "1")
+
+    def _repair_record_texts(self) -> None:
+        """Once: JS8Call messages read from its network API (a whole record: CMD, FREQ, TEXT...)
+        were saved before 0.65.0 with a report text cut from the record ("U2662 TO UTC
+        1795737837027 ID 1"), not their own words. They get their words, and leave their event
+        to be grouped again by them (events.belongs), unless the operator closed, assessed or
+        reported on it."""
+        if self.get_setting("repair.record_texts") == "1":
+            return
+        rows = self.connection.execute(
+            """SELECT r.id, r.event_id, r.report_text, m.raw_content FROM reports r
+               JOIN messages m ON m.id = (SELECT MIN(id) FROM messages WHERE report_id = r.id)
+               WHERE m.raw_content LIKE '{%' AND m.raw_content LIKE '%"TEXT"%'""").fetchall()
+        kept = {row[0] for row in self.connection.execute(
+            """SELECT id FROM events WHERE closed_by = 'operator'
+                 OR id IN (SELECT event_id FROM accepted_assessments) OR id IN (SELECT event_id FROM event_assessments)
+                 OR id IN (SELECT event_id FROM drafts WHERE event_id IS NOT NULL)""")}
+        touched = set()
+        for report_id, event_id, old, raw in rows:
+            words = report_text(raw)
+            if not words or words == old:
+                continue
+            free = event_id is not None and event_id not in kept
+            self.connection.execute(
+                f"UPDATE reports SET report_text = ?{', event_id = NULL' if free else ''} WHERE id = ?", (words, report_id))
+            if free:
+                touched.add(event_id)
+        for event_id in touched:     # an event all of whose reports left
+            self.connection.execute(
+                "DELETE FROM events WHERE id = ? AND NOT EXISTS (SELECT 1 FROM reports WHERE event_id = ?)",
+                (event_id, event_id))
+        self.connection.commit()
+        self.set_setting("repair.record_texts", "1")
 
     def _repair_future_times(self) -> None:
         """Messages, reports and events a source dated in the future (before 0.49.0 read them as
@@ -826,13 +861,26 @@ class SQLiteStore:
             raise KeyError(report_id)
         event_id, first_seen, last_seen, drill = row
         drill = drill == "exercise"
+        # A report grouped again (after a change in how events form) keeps the place it was given
+        # when it arrived, when its words alone no longer give one (a geocoded town).
+        saved = self.connection.execute(
+            "SELECT lat, lon, place_level, state, region FROM reports WHERE id = ?", (report_id,)).fetchone()
+        if saved and not place.has_point and saved[0] is not None and saved[1] is not None and saved[2]:
+            place = Place(saved[0], saved[1], saved[2], place.state or saved[3] or "",
+                          place.region if place.region is not None else saved[4])
+        elif saved and not place.state and saved[3]:
+            place = Place(place.lat, place.lon, place.level, saved[3],
+                          place.region if place.region is not None else saved[4])
         if event_id is not None:   # another copy of a report already placed: keep the event current
             self.connection.execute("UPDATE events SET last_seen = MAX(last_seen, ?) WHERE id = ?", (last_seen, event_id))
             self.connection.commit()
             return int(event_id)
         seen = datetime.fromisoformat(first_seen)
-        self.connection.execute("UPDATE reports SET lat = ?, lon = ?, place_level = ? WHERE id = ?",
-                                (place.lat, place.lon, place.level, report_id))
+        # The state too, for a report saved before its place could be found (a utility's name, "in MD").
+        self.connection.execute(
+            """UPDATE reports SET lat = ?, lon = ?, place_level = ?, state = CASE WHEN state = '' THEN ? ELSE state END,
+                 region = COALESCE(region, ?) WHERE id = ?""",
+            (place.lat, place.lon, place.level, place.state or "", place.region, report_id))
         rows = self.connection.execute(
             """SELECT id, category, hazards, state, region, lat, lon, first_seen, last_seen, incident, terms, marks,
                       place_level FROM events
@@ -883,6 +931,8 @@ class SQLiteStore:
                  event_id),
             )
         self.connection.execute("UPDATE reports SET event_id = ? WHERE id = ?", (event_id, report_id))
+        if category == "Infrastructure" and POWER_MARK in marks:
+            self._name_outage(int(event_id))
         clear = all_clear(text) if text else ""
         if clear:
             self.connection.execute(
@@ -895,6 +945,21 @@ class SQLiteStore:
                 "AND closed_at < ?", (event_id, first_seen))
         self.connection.commit()
         return int(event_id)
+
+    def _name_outage(self, event_id: int) -> None:
+        """A power-outage event is named after where most of its reports are, with the most
+        customers out any gives ("Power outages — St. Louis, MO · 125,000 without power"), and
+        shown there; not its first report's small town."""
+        from s2_watch.outages import outage_title
+
+        rows = self.connection.execute(
+            "SELECT lat, lon, state, report_text FROM reports WHERE event_id = ?", (event_id,)).fetchall()
+        title, point = outage_title([(lat, lon, state or "", text or "") for lat, lon, state, text in rows])
+        if point is None:
+            self.connection.execute("UPDATE events SET title = ? WHERE id = ?", (title, event_id))
+        else:
+            self.connection.execute("UPDATE events SET title = ?, lat = ?, lon = ? WHERE id = ?",
+                                    (title, point[0], point[1], event_id))
 
     def add_analyst_entry(self, happened_at: datetime, source: str, handling: str, official: bool, category: str,
                           urgency: str, place: str, text: str) -> int:
@@ -1061,12 +1126,13 @@ class SQLiteStore:
         """Once, after a change in how events are formed: the events since ``since`` that
         ``regroup(incident, report_text)`` picks (any of their reports) give up their reports,
         to be grouped again under the current rules, and are removed. Events the operator
-        closed or assessed are left alone. The number of reports set free."""
+        closed, assessed or wrote a report on are left alone. The number of reports set free."""
         rows = self.connection.execute(
             """SELECT e.id, e.incident, r.report_text FROM events e JOIN reports r ON r.event_id = e.id
                WHERE e.last_seen >= ? AND e.closed_by != 'operator'
                  AND NOT EXISTS (SELECT 1 FROM accepted_assessments a WHERE a.event_id = e.id)
-                 AND NOT EXISTS (SELECT 1 FROM event_assessments a WHERE a.event_id = e.id)""",
+                 AND NOT EXISTS (SELECT 1 FROM event_assessments a WHERE a.event_id = e.id)
+                 AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.event_id = e.id)""",
             (utc_iso(since),)).fetchall()
         chosen = {event_id for event_id, incident, text in rows if regroup(incident or "", text or "")}
         freed = 0

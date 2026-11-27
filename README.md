@@ -80,6 +80,10 @@ Stories about one nationwide ground stop are one event ("Nationwide ground stop"
 worded and wherever placed, within a day of each other, and high urgency; a ground stop at
 one airport is that airport's event, and its ground stops more than 12 hours apart are
 separate episodes.
+Power outages join only other outages (never a gas leak or water main break nearby), within
+about 100 km or the same state while reports keep coming, and are named after where most
+of their reports are ("Power outages — St. Louis, MO · 125,000 without power"); see
+**Power outages** below.
 Each event shows its sources, official confirmation and how far ahead radio reported it.
 
 Select an event to see what it is about. The panel beside the list (on the map page and
@@ -145,6 +149,28 @@ marked Ignored, noisiest first, with how many came from radio and how many from 
 words in the same message still can), for every source; **Use again** undoes it. The
 watch period is then checked again with the new words, as it is after adding a keyword
 from Possible Misses.
+
+## Power outages
+
+A report about a power outage is a ⚡ lightning bolt on the map, larger from 10,000 and
+100,000 customers out (the number still out when a report gives it and the peak), grey once
+a report says power is back; **Map filters → Power outages only** shows just the bolts.
+Outage stories that name only the power company are placed by it: 78 utilities that serve
+one state or area (PECO → Philadelphia area, JCP&L → New Jersey, Oncor → Texas, Pepco
+→ Washington, DC...), in `s2_watch/outages.py`; a town the story names is then looked for in
+that state. A state's code on its own counts after "in", "across" or "throughout" ("84,000
+without power in MD", AP style "across eastern Pa.") and at a headline's start ("NJ storm
+aftermath"), except codes that are usually words or other things. Outage events group
+outages only, by distance or state, end after a day without news, and stories naming no
+place are one regional event only within a day of the first. Advertisements and blog posts
+about outages are routine. On the operator's data for the Thanksgiving 2026 storm, 23% of
+outage reports had a place before this and the outage events included a gas leak and a
+month-long "Without power" event of 853 stories; the update forms the last 30 days' outage
+events again (not ones the operator closed, assessed or reported on).
+
+JS8Call messages read from its network API were saved with a report text cut from the
+API record ("U2662 TO UTC 1795737837027 ID 1"); since 0.65.0 their own words are used, and
+saved ones are repaired once.
 
 ## Sports stories
 

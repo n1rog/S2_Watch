@@ -7,6 +7,7 @@ from functools import cached_property
 from s2_watch.analysis.base import AnalysisResult, NewsAnalyzer
 from s2_watch.analysis.category_patterns import CATEGORY_PATTERNS, ENVIRONMENTAL_HAZARDS_PATTERN
 from s2_watch.models import Message
+from s2_watch.outages import not_news
 
 
 @dataclass(frozen=True)
@@ -241,6 +242,8 @@ class RuleBasedNewsAnalyzer(NewsAnalyzer):
         source = " ".join(message.fields.get(key, "") for key in ("outlet", "sender"))
         if matches and message.source_application == "OSINT" and sports_play(message.raw_content, source):
             matches = [(rule, term) for rule, term in matches if not _PLAY_WORDS.match(term)]
+        if matches and message.source_application == "OSINT" and not_news(message.raw_content):
+            matches = []      # "…shop these Black Friday generator deals", "Blog: riding out an outage"
         if not matches:
             return AnalysisResult(False, "routine", "low", message.raw_content, 0.1)
         rule_by_priority = {"high": 3, "medium": 2, "low": 1}
