@@ -449,3 +449,39 @@ def test_spotterx_map_pins_are_read_with_their_grid(tmp_path: Path) -> None:
     assert (message.fields["sender"], message.fields["grid"], message.fields["origin"]) == ("KG5RKW", "EM93DN", "rf")
     assert message.received_at.isoformat().startswith("2026-10-29T01:56:58")
     assert adapter.read_messages() == []
+
+
+def test_net_qsts_and_alerts_are_kept_whatever_their_words(tmp_path: Path) -> None:
+    """A hijacked ship and GPS jamming QST (K9DGY, 29 Nov) matched no form's words and were dropped."""
+    from dataclasses import replace
+
+    from s2_watch.analysis.rules import RuleBasedNewsAnalyzer
+    from s2_watch.default_forms import install_default_forms
+    from s2_watch.models import ANY_APPLICATION
+
+    hijack = ("QST MARITIME SECURITY  LK42 : SIX ARMED MEN HIJACKED PANAMA-FLAGGED  UAE-OWNED CARGO SHIP MV MARSA "
+              "VIRGO NOV 28  APPROX 64 NM SW OF BALHAF  YEMEN.")
+    jamming = ("QST EW-GNSS // NORTH SEA JAMMING  JO24  Aviation telemetry tracks  200 European flights losing GPS "
+               "over past month. Persistent GNSS jamming underscores need for HF/local comms backups.")
+
+    class Net:
+        application_name = "MagCommstat"
+
+        def read_messages(self):
+            return [Message("MagCommstat", hijack, fields={"type": "STATREP", "sender": "K9DGY"}),
+                    Message("MagCommstat", jamming, fields={"type": "STATREP", "sender": "K9DGY"}),
+                    Message("MagCommstat", "MAGNET S2 ADVSY: NORMAL OPS", fields={"type": "ALERTS"}),
+                    Message("MagCommstat", "WF CHECKIN", fields={"type": "MESSAGES", "sender": "KD9DSS"}),
+                    Message("JS8Call", "QST net tonight 0100Z")]
+
+    store = SQLiteStore(tmp_path / "s2.db")
+    install_default_forms(store)
+    # As on the operator's station: the category forms on, "All MagCommstat messages" off.
+    forms = [replace(form, enabled=form.application == ANY_APPLICATION) for form in store.list_watch_forms()]
+    kept = []
+    saved = {}
+    Monitor([Net()], forms, store, kept.append, RuleBasedNewsAnalyzer(),
+            on_saved=lambda _id, message, result: saved.update({message.raw_content: result})).poll()
+    assert [message.raw_content for message in kept] == [hijack, jamming, "MAGNET S2 ADVSY: NORMAL OPS"]
+    assert saved[hijack].newsworthy and saved[hijack].category == "Crime"
+    assert saved[jamming].newsworthy and saved[jamming].category == "Infrastructure"

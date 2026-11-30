@@ -203,8 +203,10 @@ def test_outages_are_bolts_on_the_map_and_can_be_shown_alone(tmp_path, main_wind
             app.processEvents()
         return json.loads(result[0])
 
-    markers = "JSON.stringify([...markersByKey.values()].map(m => [m.location.outage, m.location.restored, " \
-              "m.options.icon.options.iconSize[0]]).sort())"
+    # Only this test's markers: the window may also be reading the station's own sources.
+    ours = json.dumps([str(id(message)) for message in (big, back, other)])
+    markers = f"JSON.stringify([...markersByKey.values()].filter(m => {ours}.includes(m.location.message_id))" \
+              ".map(m => [m.location.outage, m.location.restored, m.options.icon.options.iconSize[0]]).sort())"
     assert page(markers) == [[False, False, 26], [True, False, 42], [True, True, 30]]
     window.map_outages_only.setChecked(True)
     assert [outage for outage, _restored, _size in page(markers)] == [True, True]

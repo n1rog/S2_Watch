@@ -51,7 +51,8 @@ CATEGORY_PATTERNS: dict[str, str] = {
         r'kidnap(?:ped|ping|pings)?|abduct(?:ed|ion)|amber\s+alert|missing\s+(?:person|child|juvenile|'
         r'hiker|teen|woman|man|girl|boy)s?|assault(?:s|ed)?|arrest(?:s|ed)?|suspects?|fugitives?|manhunt|'
         r'police\s+(?:chase|pursuit|standoff)|swat|hostages?|arson|vandal(?:s|ism|ized)|fraud|scam(?:s|'
-        r'mers?)?|cyber\s*attacks?|ransomware|hack(?:ed|ers?)|cartels?)\b'
+        r'mers?)?|cyber\s*attacks?|ransomware|hack(?:ed|ers?)|cartels?|hijack(?:s|ed|ing|ings|ers?)?|'
+        r'pira(?:cy|tes?)(?!\s+(?:radio|stations?|broadcast\w*))|armed\s+boarding)\b'
     ),
     'Economy': (
         r'\b(?:inflation|recession|unemployment|layoffs?|laid\s+off|job\s+cuts|stock\s+market|dow\s+jones|'
@@ -83,7 +84,8 @@ CATEGORY_PATTERNS: dict[str, str] = {
         r'out)|communications?\s+(?:outages?|down|failures?)|911\s+(?:outage|down)|phone\s+(?:lines?|'
         r'service)\s+(?:down|out)|gas\s+leaks?|pipelines?|refiner(?:y|ies)|derail(?:ed|ment|ments)|'
         r'airports?\s+(?:closed|closures?)|ground\s+stops?|flights?\s+(?:cancel\w*|delay\w*)|'
-        r'voting\s+machines\s+down)\b'
+        r'voting\s+machines\s+down|(?:gps|gnss)\s+(?:jamm\w*|spoof\w*|interference|outages?|disruptions?)|'
+        r'(?:jamm\w*|spoof\w*)\s+(?:of\s+)?(?:gps|gnss)|(?:losing|lost|loss\s+of)\s+(?:gps|gnss))\b'
     ),
     'Military Conflict': (
         r'\b(?:military|air\s*strikes?|missiles?|drone\s+(?:strikes?|attacks?)|drones|artillery|shelling|'
@@ -126,6 +128,29 @@ CATEGORY_PATTERNS: dict[str, str] = {
 # place of an earlier one in the operator's category form, keeping words they added around it;
 # a form whose pattern they rewrote is left alone. Add the old text here whenever a pattern changes.
 EARLIER_PATTERNS: dict[str, tuple[str, ...]] = {
+    # Before 0.65.1 (no hijacking or piracy, no GPS jamming).
+    'Crime': (
+        r'\b(?:shootings?|shooters?|shots\s+fired|gunfire|gun\s*m[ae]n|(?:was|were|been|fatally|officer|'
+        r'deputy|trooper)\s+shot|stabb(?:ed|ing|ings)|murder(?:s|ed|er|ers)?|homicides?|killed|robber(?:y|'
+        r'ies)|robbed|burglar(?:y|ies|s)?|break-ins?|theft|thie(?:f|ves)|stolen|carjack(?:ed|ing|ings)?|'
+        r'kidnap(?:ped|ping|pings)?|abduct(?:ed|ion)|amber\s+alert|missing\s+(?:person|child|juvenile|'
+        r'hiker|teen|woman|man|girl|boy)s?|assault(?:s|ed)?|arrest(?:s|ed)?|suspects?|fugitives?|manhunt|'
+        r'police\s+(?:chase|pursuit|standoff)|swat|hostages?|arson|vandal(?:s|ism|ized)|fraud|scam(?:s|'
+        r'mers?)?|cyber\s*attacks?|ransomware|hack(?:ed|ers?)|cartels?)\b',
+    ),
+    'Infrastructure': (
+        r'\b(?:power\s+(?:outages?|out|failures?|restored|loss)|outages?|blackouts?|brownouts?|'
+        r'grid\s+(?:down|failures?|outages?|stress)|without\s+power|no\s+power|substations?|'
+        r'transformers?\s+(?:blew|fire|explo\w+)|(?:power\s+)?lines?\s+down|downed\s+(?:power\s+)?lines?|'
+        r'water\s+(?:main|outage|pressure|service)s?|boil\s+water|sewer|dams?\s+(?:failures?|breach\w*|'
+        r'alert)|levees?|bridges?\s+(?:closed|collapsed?|out|washed\s+out)|road\s+closures?|'
+        r'roads?\s+(?:closed|out|washed\s+out|blocked)|(?:highway|interstate|i-\d+)\s+(?:closed|'
+        r'shut\s*down)|closes\s+i-\d+|internet\s+(?:outages?|down)|cell\s+(?:service|towers?)\s+(?:down|'
+        r'out)|communications?\s+(?:outages?|down|failures?)|911\s+(?:outage|down)|phone\s+(?:lines?|'
+        r'service)\s+(?:down|out)|gas\s+leaks?|pipelines?|refiner(?:y|ies)|derail(?:ed|ment|ments)|'
+        r'airports?\s+(?:closed|closures?)|ground\s+stops?|flights?\s+(?:cancel\w*|delay\w*)|'
+        r'voting\s+machines\s+down)\b',
+    ),
     'Health / Wellness': (
         r'\b(?:outbreaks?|epidemic|pandemic|covid(?:-?19)?|measles|flu|influenza|h5n1|bird\s+flu|'
         r'avian\s+flu|ebola|mpox|monkeypox|tuberculosis|norovirus|salmonella|e\.?\s*coli|listeria|'

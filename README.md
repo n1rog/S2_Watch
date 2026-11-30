@@ -474,7 +474,11 @@ application: JS8Call, MagCommstat, Commstat, FLMSG, JS8SuperSpotter, and VarAC.
 **All MagCommstat messages** and **All VarAC messages** are on from the start (and
 switched on once in existing installations): QSTs, StatReps and VarAC broadcasts are
 written as news, and one about a subject no category form knows would otherwise be
-dropped. The others start off.
+dropped. The others start off. With **All MagCommstat messages** or **All Commstat
+messages** off, their QSTs (a message, StatRep or alert starting `QST`) and alerts are
+still kept whatever their words; check-ins and chatter are left to the category forms.
+Crime covers hijackings and piracy (not pirate radio); Infrastructure covers GPS/GNSS
+jamming, spoofing and outages.
 
 A watch form can also apply to **All applications**. S2 Watch adds one such form
 for each news category (Civil Unrest, Climate / Environment, Crime, Economy,

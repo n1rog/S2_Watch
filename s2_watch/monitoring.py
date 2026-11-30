@@ -49,6 +49,21 @@ def legacy_message_key(message: Message) -> str:
     return hashlib.sha1("\x1f".join(parts).encode("utf-8")).hexdigest()
 
 
+# Net applications whose QSTs and alerts are broadcasts meant as news for every station.
+BROADCAST_APPLICATIONS = ("MagCommstat", "Commstat")
+BROADCASTS_FORM = "QSTs and alerts"
+
+
+def is_broadcast(message: Message) -> bool:
+    """A QST (a message, StatRep remark or alert addressed to all stations) or an alert from a
+    net application: kept even when no watch form's words match, as a hijacked ship or GPS
+    jamming QST was dropped before 0.65.1. Check-ins and chatter are still left to the forms."""
+    if message.source_application not in BROADCAST_APPLICATIONS:
+        return False
+    return (message.fields.get("type", "").upper() == "ALERTS"
+            or message.raw_content.lstrip().upper().startswith("QST"))
+
+
 class Monitor:
     def __init__(
         self,
@@ -114,6 +129,8 @@ class Monitor:
         entry = message.fields.get("type") == ENTRY_TYPE and message.source_application == "OSINT"
         if entry and not matching:     # the operator's own entries are always kept
             matching = [WatchForm("OSINT", "Analyst entries", "")]
+        if not matching and is_broadcast(message):
+            matching = [WatchForm(message.source_application, BROADCASTS_FORM, "")]
         if not matching:
             if self.on_unmatched:
                 self.on_unmatched(message)
