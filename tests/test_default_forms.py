@@ -86,3 +86,23 @@ def test_records_saved_with_future_times_are_repaired(tmp_path) -> None:
     received = datetime.fromisoformat(store.connection.execute(
         "SELECT received_at FROM messages WHERE id = ?", (message_id,)).fetchone()[0])
     assert abs(received - datetime.now(timezone.utc)) < timedelta(minutes=1)
+
+
+def test_all_magcommstat_messages_is_switched_on_again_once(tmp_path) -> None:
+    """Found off on an operator's station in 0.65.1, dropping QSTs: switched on once more."""
+    from dataclasses import replace
+
+    from s2_watch.default_forms import install_default_forms
+    from s2_watch.storage import SQLiteStore
+
+    store = SQLiteStore(tmp_path / "s2.db")
+    install_default_forms(store)
+    magcommstat = next(form for form in store.list_watch_forms("MagCommstat"))
+    store.save_watch_form(replace(magcommstat, enabled=False))
+    store.set_setting("forms.enabled_by_default_version", "2")
+    install_default_forms(store)
+    assert next(form for form in store.list_watch_forms("MagCommstat")).enabled
+    # Turned off after that, it stays off.
+    store.save_watch_form(replace(magcommstat, enabled=False))
+    install_default_forms(store)
+    assert not next(form for form in store.list_watch_forms("MagCommstat")).enabled
