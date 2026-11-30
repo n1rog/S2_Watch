@@ -250,12 +250,21 @@ def locations_covered(locations) -> bool:
 
 # U.S. guidance about other countries: shown whatever the coverage.
 ALWAYS_COVERED_TYPES = {"TRAVEL ADVISORY"}
+# The operator's own net and radio applications: what a station chose to send is shown whatever
+# its place (a hijacked ship off Yemen, sent as a QST, was hidden by a U.S. coverage before 0.65.1).
+# Coverage limits the internet's world news; APRS-IS and JS8SuperSpotter relay the whole world's
+# stations, so they still follow it.
+NET_APPLICATIONS = {"JS8Call", "MagCommstat", "Commstat", "VarAC", "FLMSG"}
+
+
+def always_covered(message) -> bool:
+    return message.fields.get("type") in ALWAYS_COVERED_TYPES or message.source_application in NET_APPLICATIONS
 
 
 def message_covered(message, locations) -> bool:
     """Whether a message is shown under the coverage. An APRS bulletin's station must be in it
     too (a German station's frost warning names no place S2 Watch knows)."""
-    if message.fields.get("type") in ALWAYS_COVERED_TYPES:
+    if always_covered(message):
         return True
     if message.source_application == "APRS":
         from s2_watch.adapters.aprs_is import station_covered
@@ -275,7 +284,9 @@ def event_area(event) -> str | None:
 
 
 def event_covered(event) -> bool:
-    return everything_covered() or covers(event_area(event))
+    """Whether an event is shown: in the coverage, or reported by the operator's net."""
+    return (everything_covered() or covers(event_area(event))
+            or any(source in NET_APPLICATIONS for source in getattr(event, "sources", ())))
 
 
 @lru_cache(maxsize=1)

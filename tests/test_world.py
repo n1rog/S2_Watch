@@ -258,3 +258,26 @@ def test_aprs_keeps_only_stations_inside_the_coverage(coverage) -> None:
 def test_city_names_that_are_everyday_words_need_their_country(text, label) -> None:
     found = LocationResolver().resolve(Message("JS8Call", text))
     assert (found[0].label if found else None) == label
+
+
+def test_the_operators_net_is_shown_whatever_the_coverage(coverage) -> None:
+    """A hijacked ship off Yemen sent as a QST (K9DGY, GID 14845) was hidden by a U.S. coverage."""
+    from datetime import datetime, timezone
+
+    from s2_watch.events import EventSummary
+
+    coverage({"us"})
+    qst = Message("MagCommstat", "QST MARITIME SECURITY LK42: SIX ARMED MEN HIJACKED A CARGO SHIP OFF YEMEN",
+                  fields={"type": "STATREP", "grid": "LK42"})
+    news = Message("OSINT", "Armed men hijack cargo ship off Yemen")
+    spot = Message("JS8SuperSpotter", "DL1ABC: HOCHWASSER IN DRESDEN, GERMANY")
+    resolver = LocationResolver()
+    assert world.message_covered(qst, resolver.resolve(qst))
+    assert not world.message_covered(news, resolver.resolve(news))
+    assert not world.message_covered(spot, resolver.resolve(spot))      # the whole world's stations
+    now = datetime.now(timezone.utc)
+
+    def event(sources):
+        return EventSummary(1, "x", "Crime", "", None, now, now, 1, sources, "medium", "", None, points=[(12.5, 49.0)])
+    assert world.event_covered(event(("MagCommstat",))) and world.event_covered(event(("OSINT", "JS8Call")))
+    assert not world.event_covered(event(("OSINT",)))

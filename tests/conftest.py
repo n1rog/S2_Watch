@@ -34,11 +34,14 @@ def main_window(tmp_path):
         from s2_watch.storage import SQLiteStore
 
         database = database or tmp_path / "s2.db"
-        # Every MagCommstat message is watched by default: keep tests off the station's own
-        # MagCommstat database unless a test names one.
+        # Keep tests off the station's own sources (its MagCommstat, Commstat, VarAC... databases)
+        # unless a test names one.
         store = SQLiteStore(database)
-        if not store.get_setting("magcommstat.database"):
-            store.set_setting("magcommstat.database", str(tmp_path / "no-magcommstat.db3"))
+        for key, name in (("magcommstat.database", "no-magcommstat.db3"), ("commstat.database", "no-commstat.db3"),
+                          ("js8superspotter.database", "no-superspotter.db"), ("varac.database", "no-varac.db"),
+                          ("flmsg.directory", "no-flmsg")):
+            if not store.get_setting(key):
+                store.set_setting(key, str(tmp_path / "no-sources" / name))
         store.connection.close()
         window = MainWindow(str(database))
         windows.append(window)

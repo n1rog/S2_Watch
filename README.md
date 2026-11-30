@@ -346,7 +346,9 @@ lists say why and what to do.
 The first tab lists everything waiting on the operator, newest first, with a count on the
 tab: new high-urgency events (and events a desktop alert was raised for), Ollama assessments
 waiting to be accepted, scheduled shift briefings, single-source radio reports unconfirmed
-after 2 hours, possible misses, and drafts not marked sent. Each goes when acted on, or can
+after 2 hours, possible misses, drafts not marked sent, and **Source moved**: a source
+database unchanged for a day while a newer copy beside it is in use (Commstat 5 in
+`~/MyApps/Commstat-5`), with **Use newer database** to switch to it. Each goes when acted on, or can
 be hidden; chips filter by kind. Beside it: open events by concern level, and the last 20
 status-bar notices.
 
@@ -874,7 +876,8 @@ internet outages by state and, elsewhere, by country), and U.S. sources pause wh
 U.S. isn't covered. Radio traffic is never dropped for being about somewhere else. What's
 on screen follows the coverage too: unticking an area hides the map markers, rows under the
 map and events located there at once, earlier ones included (nothing is deleted; travel
-advisories and messages naming no place always show).
+advisories, messages naming no place, and your net's own traffic — JS8Call, MagCommstat,
+Commstat, VarAC, FLMSG — always show; APRS-IS and JS8SuperSpotter follow the coverage).
 Messages naming a country or one of about 1,900 major cities abroad are placed there
 (`s2_watch/world.py`, data from Natural Earth via `tools/build_world.py`); U.S. places
 always come first. A headline's outlet name (after "|", or after a dash when it matches the

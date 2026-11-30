@@ -2,7 +2,8 @@
 
 New high-urgency events (and events a desktop alert was raised for), exercise traffic, Ollama assessments
 waiting to be accepted, briefings drafted at shift change, single-source radio reports no one
-has confirmed, possible misses, and drafts not yet sent. Each item goes when it is acted on
+has confirmed, possible misses, drafts not yet sent, and a source database that stopped changing
+while a newer copy of it is in use (s2_watch.source_check). Each item goes when it is acted on
 (opened, accepted, sent) or hidden; hidden ones are remembered (``store.review_done``).
 """
 
@@ -23,6 +24,7 @@ KINDS = {
     "single": ("Single source", "Open event", "Hide"),
     "miss": ("Possible miss", "Add as report…", "Not news"),
     "draft": ("Unsent draft", "Open draft", "Hide"),
+    "source": ("Source moved", "Use newer database", "Hide"),
 }
 
 
@@ -53,7 +55,8 @@ def exercise_groups(events, digest_of: dict | None = None) -> list[tuple[str, st
 
 
 def review_items(now: datetime, events, done: set[str], *, alerted=(), proposals=(), event_lookup=None,
-                 misses=(), drafts=(), concern_of=None, digest_of=None, exercise_messages=None) -> list[ReviewItem]:
+                 misses=(), drafts=(), concern_of=None, digest_of=None, exercise_messages=None,
+                 moved=()) -> list[ReviewItem]:
     """The items waiting, newest first. ``events``: recent EventSummary objects; ``alerted``:
     event ids a desktop alert was raised for; ``proposals``: event ids with an assessment to
     review; ``event_lookup(ids)``: their summaries; ``misses``: (key, message, result);
@@ -61,7 +64,7 @@ def review_items(now: datetime, events, done: set[str], *, alerted=(), proposals
     ``digest_of``: event id -> (digest key, title), so a split exercise digest is listed once;
     ``exercise_messages``: store.exercise_messages() when no exercise is in progress (the traffic
     has no events then, and is listed by message so it is still noticed); None during one,
-    when its events are listed.
+    when its events are listed; ``moved``: source_check.MovedSource for each source that moved.
     A "new event" is one at High concern first heard in the last day, or an alerted one at
     Elevated or above: high urgency alone would list every news story about a shooting."""
     if concern_of is None:
@@ -131,4 +134,10 @@ def review_items(now: datetime, events, done: set[str], *, alerted=(), proposals
             kind = "briefing" if draft["kind"] == "briefing" else "report"
             items.append(ReviewItem(f"draft:{draft['id']}", "draft", updated, draft["subject"],
                                     f"{kind} {draft['dtg']}, saved but not marked sent", draft["id"]))
+    for source in moved:
+        since = (f"unchanged since {source.configured_changed:%d %b}" if source.configured_changed
+                 else "no longer there")
+        items.append(ReviewItem(f"source:{source.application}:{source.newer}", "source", now,
+                                f"{source.application} isn't being read: its database is {since}",
+                                f"newer database in use: {source.newer} · reading {source.configured}", source))
     return sorted((item for item in items if item.key not in done), key=lambda item: item.when, reverse=True)

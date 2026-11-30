@@ -2891,7 +2891,37 @@ class MainWindow(QMainWindow):
                             proposals=self.store.proposed_assessments(),
                             event_lookup=lambda ids: self.store.events_since(None, event_ids=ids),
                             misses=self.misses_view.current_misses(), drafts=self.store.list_drafts(),
-                            concern_of=self.event_concern)
+                            concern_of=self.event_concern, moved=self.moved_sources())
+
+    def source_paths(self) -> dict:
+        """The source applications' database fields, by application."""
+        return {"MagCommstat": self.magcommstat_path, "Commstat": self.commstat_path,
+                "JS8SuperSpotter": self.superspotter_path, "VarAC": self.varac_path}
+
+    def moved_sources(self) -> list:
+        """Sources whose database stopped changing while a newer copy is in use (checked at most
+        every 10 minutes: it looks through the folders beside each database)."""
+        from s2_watch.source_check import moved_sources
+
+        now = datetime.now(timezone.utc)
+        checked, found = getattr(self, "_moved_sources", (None, []))
+        if checked is None or now - checked >= timedelta(minutes=10):
+            paths = {name: field.text().strip() for name, field in self.source_paths().items()}
+            found = moved_sources(paths, now)
+            for source in found:
+                if source.newer not in getattr(self, "_moved_noticed", set()):
+                    self._moved_noticed = getattr(self, "_moved_noticed", set()) | {source.newer}
+                    self.notify(f"{source.application} isn't being read: a newer database is in use at "
+                                f"{source.newer} (Needs Review)", 30_000)
+            self._moved_sources = (now, found)
+        return found
+
+    def use_moved_source(self, source) -> None:
+        """Read a source's newer database from now on (as if it were entered in Configuration → Sources…)."""
+        self.source_paths()[source.application].setText(source.newer)
+        self._moved_sources = (None, [])
+        self.connect_js8call()          # saves every source's settings and reads them again
+        self.notify(f"{source.application}: now reading {source.newer}")
 
     def situation_html(self) -> str:
         """The Needs Review side panel: open events by concern level."""
@@ -2934,6 +2964,8 @@ class MainWindow(QMainWindow):
                 detail.review_proposal()
         elif item.kind == "miss":
             self.misses_view.add_miss(item.target)
+        elif item.kind == "source":
+            self.use_moved_source(item.target)
         else:      # a briefing or draft
             self.store.review_done(item.key)
             self.open_saved_draft(item.target)

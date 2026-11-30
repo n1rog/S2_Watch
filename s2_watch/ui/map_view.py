@@ -275,12 +275,12 @@ class MapView(QWidget):
                     "message": message.raw_content,
                     "message_id": str(id(message)),
                     "exercise": drill,
-                    "area": world.area_at(*station),
+                    "area": None if world.always_covered(message) else world.area_at(*station),
                 }
             )
         if locations is None:
             locations = self._resolver.resolve(message)
-        always = message.fields.get("type") in world.ALWAYS_COVERED_TYPES
+        always = world.always_covered(message)
         # A power outage is a lightning bolt, larger for more customers out, grey once power is back.
         words = record_text(message.raw_content)
         outage = power_outage(words)
