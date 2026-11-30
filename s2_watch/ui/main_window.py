@@ -607,16 +607,9 @@ class MainWindow(QMainWindow):
         self.clear_area_action = focus_menu.addAction("Clear Custom Area")
         self.clear_area_action.setEnabled(focus.AREA is not None)
         self.clear_area_action.triggered.connect(lambda: self.set_focus_area(None))
-        coverage_menu = configuration_menu.addMenu("Coverage")
-        coverage_menu.setToolTipsVisible(True)
-        self.coverage_actions: dict[str, QAction] = {}
-        for key, label in world.AREAS:
-            action = coverage_menu.addAction(label)
-            action.setCheckable(True)
-            action.setChecked(key in world.COVERAGE)
-            action.setToolTip("Report from here: official and open sources about it, and messages placed in it")
-            action.triggered.connect(self.coverage_changed)
-            self.coverage_actions[key] = action
+        coverage_action = configuration_menu.addAction("Coverage…")
+        coverage_action.setToolTip("The parts of the world S2 Watch reports from (tick several, then OK)")
+        coverage_action.triggered.connect(self.choose_coverage)
         self.exercise_action = configuration_menu.addAction("Exercise in Progress")
         self.exercise_action.setCheckable(True)
         self.exercise_action.setChecked(self.exercise_in_progress())
@@ -2364,11 +2357,16 @@ class MainWindow(QMainWindow):
             self.set_focus_area(None)
         self.focus_regions_changed()
 
-    def coverage_changed(self) -> None:
-        chosen = {key for key, action in self.coverage_actions.items() if action.isChecked()}
-        if not chosen:                       # something must be covered: back to the U.S.
-            chosen = {"us"}
-            self.coverage_actions["us"].setChecked(True)
+    def choose_coverage(self) -> None:
+        """Configuration → Coverage…: a dialog that stays open while areas are ticked; OK applies them."""
+        from s2_watch.ui.coverage_dialog import CoverageDialog
+
+        dialog = CoverageDialog(self, world.COVERAGE)
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.chosen() != world.COVERAGE:
+            self.set_coverage_areas(dialog.chosen())
+
+    def set_coverage_areas(self, chosen: set[str]) -> None:
+        chosen = {key for key in chosen if key in world.AREA_NAMES} or {"us"}   # something must be covered
         before = set(world.COVERAGE)
         world.set_coverage(chosen)
         self.store.set_setting("coverage.areas", ",".join(key for key, _label in world.AREAS if key in chosen))

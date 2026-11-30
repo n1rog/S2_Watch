@@ -366,7 +366,7 @@ Watch forms keep only messages with news keywords. In Ollama mode, S2 Watch also
 the radio traffic they didn't keep — slowly, in the background, newest first, each message
 once — and lists what the model thinks is news in the **Possible Misses** tab. It skips
 heartbeats, CQs, signal reports, messages JS8Call marks as fragments and anything outside
-the coverage (Configuration → Coverage; the list hides those too), uses the computer
+the coverage (Configuration → Coverage…; the list hides those too), uses the computer
 at most a third of the time and waits while it is busy. Turn it off under Configuration →
 Analysis Mode.
 
@@ -864,7 +864,7 @@ Official ones among them (NWS, NHC, USGS, FAA, FEMA IPAWS, NOAA SWPC, CBP) confi
 like the original official sources; storm reports, river gauges, hurricanes, public alerts
 and satellite fire clusters also confirm radio reports nearby (the Official column).
 
-**Coverage** (Configuration → Coverage) chooses the parts of the world S2 Watch reports
+**Coverage** (Configuration → Coverage…) chooses the parts of the world S2 Watch reports
 from: United States (the default), North America (Canada, Mexico, Greenland), Central
 America and the Caribbean, South America, Europe, Africa, Asia and the Middle East,
 Oceania, Antarctica. Worldwide sources follow it (USGS quakes M4.5+ in covered areas and M6+

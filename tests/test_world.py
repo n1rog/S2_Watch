@@ -102,15 +102,41 @@ def test_us_sources_pause_without_the_us_and_aprs_opens_up(coverage) -> None:
 
 def test_the_coverage_menu_sets_and_saves_the_coverage(tmp_path, main_window, coverage) -> None:
     window = main_window()
-    assert set(window.coverage_actions) == {key for key, _label in world.AREAS}
-    window.coverage_actions["europe"].setChecked(True)
-    window.coverage_changed()
+    window.set_coverage_areas({"us", "europe"})
     assert world.COVERAGE == {"us", "europe"} and window.store.get_setting("coverage.areas") == "us,europe"
     assert "gdacs" in window.enabled_osint_sources()          # worldwide disasters switched on with it
-    window.coverage_actions["us"].setChecked(False)
-    window.coverage_actions["europe"].setChecked(False)
-    window.coverage_changed()                                  # nothing ticked: back to the U.S.
-    assert world.COVERAGE == {"us"} and window.coverage_actions["us"].isChecked()
+    window.set_coverage_areas(set())                           # nothing ticked: back to the U.S.
+    assert world.COVERAGE == {"us"}
+
+
+def test_the_coverage_dialog_takes_several_areas_and_cancel_changes_nothing(main_window, coverage) -> None:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QDialogButtonBox
+
+    from s2_watch.ui.coverage_dialog import CoverageDialog
+
+    window = main_window()
+
+    def answer(ok, ticks):
+        def press():
+            dialog = next(w for w in QApplication.topLevelWidgets() if isinstance(w, CoverageDialog) and w.isVisible())
+            for key in ticks:
+                dialog.boxes[key].setChecked(True)            # the dialog stays open between ticks
+            assert dialog.isVisible()
+            button = QDialogButtonBox.StandardButton.Ok if ok else QDialogButtonBox.StandardButton.Cancel
+            dialog.buttons.button(button).click()
+        QTimer.singleShot(0, press)
+
+    answer(False, ("europe", "africa"))
+    window.choose_coverage()
+    assert world.COVERAGE == {"us"}
+    answer(True, ("europe", "africa", "asia"))
+    window.choose_coverage()
+    assert world.COVERAGE == {"us", "europe", "africa", "asia"}
+    assert window.store.get_setting("coverage.areas") == "us,europe,africa,asia"
+    dialog = CoverageDialog(None, {"us"})
+    dialog.boxes["us"].setChecked(False)
+    assert not dialog.buttons.button(QDialogButtonBox.StandardButton.Ok).isEnabled()   # nothing covered: no OK
 
 
 def test_what_is_on_screen_hides_with_an_area_taken_out_of_the_coverage(main_window, coverage) -> None:
@@ -132,8 +158,7 @@ def test_what_is_on_screen_hides_with_an_area_taken_out_of_the_coverage(main_win
     assert world.locations_covered(paris) and world.event_covered(event("France", None, (48.86, 2.35)))
     window = main_window()
     window.rescan_sources = lambda: None          # what's already on screen, not a fresh re-read
-    window.coverage_actions["europe"].setChecked(True)
-    window.coverage_changed()
+    window.set_coverage_areas({"us", "europe"})
     result = AnalysisResult(True, "Civil Unrest", "high", "Protests", 0.8)
     window.map_view.add_message(paris_message, paris)
     window.map_view.add_message(tulsa_message, tulsa)
@@ -141,8 +166,7 @@ def test_what_is_on_screen_hides_with_an_area_taken_out_of_the_coverage(main_win
     window.insert_analysis_row(tulsa_message, result, None, tulsa)
     window.apply_news_rows_limit()
     assert not any(window.analysis.isRowHidden(row) for row in range(2))
-    window.coverage_actions["europe"].setChecked(False)
-    window.coverage_changed()                                  # Europe out: Paris hides, Tulsa stays
+    window.set_coverage_areas({"us"})                          # Europe out: Paris hides, Tulsa stays
     shown = [window.analysis.item(row, 0).data(window.LOCATIONS_ROLE)[0].label
              for row in range(window.analysis.rowCount()) if not window.analysis.isRowHidden(row)]
     assert shown == [tulsa[0].label]
