@@ -84,14 +84,39 @@ def test_the_sender_s_judgement_drives_the_analysis_and_the_grid_places_it(tmp_p
     assert "situation resolved" in form_text(resolved.raw_content)       # closes its event
 
 
-def test_a_statrep_is_news_only_when_something_isnt_green() -> None:
+def test_a_statrep_that_isnt_all_green_is_news_and_all_green_leaves_it_to_its_words() -> None:
+    from s2_watch.analysis.base import AnalysisResult
+
     red = Message("FLMSG", STATREP, fields={"report": "STATREP", "conditions": json.dumps(
         [["Commercial Power", "Red"], ["Internet", "Yellow"]])})
-    green = Message("FLMSG", STATREP, fields={"report": "STATREP", "conditions": json.dumps(
-        [["Commercial Power", "Green"]])})
     rules = RuleBasedNewsAnalyzer()
     assert apply_form(red, rules.analyze(red)).urgency == "high" and apply_form(red, None).newsworthy
-    assert not apply_form(green, None).newsworthy
+    qst = AnalysisResult(True, "Crime", "high", "QST hijacked cargo ship", 0.8)    # K9DGY's QSTs come as StatReps
+    green = Message("Commstat", "QST hijacked cargo ship", fields={"type": "STATREP", "conditions": json.dumps(
+        [["Power", "Green"], ["Water", "Unknown"]])})
+    assert apply_form(green, qst) == qst
+    quiet = AnalysisResult(False, "routine", "low", "all quiet", 0.1)
+    assert not apply_form(green, quiet).newsworthy
+
+
+def test_commstat_statreps_bring_their_conditions(tmp_path) -> None:
+    import sqlite3
+
+    from s2_watch.adapters.commstat_sqlite import CommstatSQLiteAdapter
+    from s2_watch.form_reports import conditions
+
+    database = tmp_path / "traffic.db3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE statrep (id INTEGER PRIMARY KEY, datetime TEXT, from_callsign TEXT, target TEXT, "
+                           "comments TEXT, grid TEXT, scope TEXT, sr_id TEXT, map TEXT, power TEXT, water TEXT, "
+                           "med TEXT, telecom TEXT, travel TEXT, internet TEXT, fuel TEXT, food TEXT, crime TEXT, "
+                           "civil TEXT, political TEXT)")
+        connection.execute("INSERT INTO statrep VALUES (1, '2026-12-01 12:00:00', 'WA0AW', '@MAGNET', 'Power out', "
+                           "'EM48SM', 'MY QTH', 'A03', '3', '3', '1', '1', '2', '1', '1', '1', '1', '1', '1', '4')")
+    [message] = CommstatSQLiteAdapter(database).read_messages()
+    found = {label: colour for label, _value, colour in conditions(message)}
+    assert found["Power"] == "Red" and found["Comms"] == "Yellow" and found["Political"] == "Unknown"
+    assert apply_form(message, None).urgency == "high"
 
 
 def test_a_bulletin_on_a_sitrep_form_doesn_t_give_its_items_the_form_s_place() -> None:

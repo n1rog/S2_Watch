@@ -90,6 +90,13 @@ class JS8SuperSpotterSQLiteAdapter(ApplicationAdapter):
             elif table == "csstatrep":
                 content = row["cssr_notes"] or ""
                 fields.update({"sender": row["cssr_from"] or "", "group": row["cssr_group"] or "", "grid": row["cssr_grid"] or "", "priority": str(row["cssr_prio"] or ""), "status": row["cssr_status"] or ""})
+                status = (row["cssr_status"] or "").strip()
+                if status.isdigit():          # Commstat's 12 condition digits (1 Green ... 4 Unknown)
+                    from s2_watch.form_reports import commstat_conditions
+
+                    codes = commstat_conditions(status)
+                    if codes:
+                        fields["conditions"] = codes
             elif table == "map_pins":
                 # A "PIN <TYPE> <GRID> <description>" sent over the air, or one placed in SpotterX.
                 content = " ".join(part for part in ("PIN", row["pin_type"], row["grid6"], row["description"]) if part)

@@ -5,7 +5,7 @@ take the place of what keywords or the local AI guessed from its words.
     precedence   Flash, Immediate or Priority: high urgency
     status       Resolved: low urgency (and the event may close: "situation resolved")
     category     the form's category, or a MAGNET StatRep's event type
-    conditions   a StatRep with any Red: high; any Yellow: medium; all Green: routine
+    conditions   a StatRep (FLMSG or Commstat) with any Red: high; any Yellow: medium
     trust        the report's confidence (Trusted / High 0.9 ... Questionable / Low 0.3)
 
 A SitRep or SpotRep is always news: a station filed an incident report. A digest sent on a
@@ -34,6 +34,23 @@ EVENT_TYPES = {
 }
 TRUST = {"high": 0.9, "medium": 0.7, "low": 0.5}
 RANK = {"low": 1, "medium": 2, "high": 3}
+# Commstat's StatRep conditions, in its order (the 12 columns, or the 12 digits JS8Call sends),
+# and its codes.
+COMMSTAT_CONDITIONS = ("Map", "Power", "Water", "Medical", "Comms", "Travel", "Internet", "Fuel", "Food",
+                       "Crime", "Civil", "Political")
+COMMSTAT_CODES = {"1": "Green", "2": "Yellow", "3": "Red", "4": "Unknown"}
+
+
+def commstat_conditions(codes) -> str:
+    """A Commstat StatRep's conditions as the ``conditions`` field (JSON), "" when none were sent."""
+    pairs = [[label, COMMSTAT_CODES[str(code).strip()]] for label, code in zip(COMMSTAT_CONDITIONS, codes)
+             if str(code or "").strip() in COMMSTAT_CODES]
+    return json.dumps(pairs) if pairs else ""
+
+
+def statrep(message: Message) -> bool:
+    """A station status report from any source: FLMSG's StatRep forms, Commstat's StatReps."""
+    return message.fields.get("report") == "STATREP" or "STATREP" in message.fields.get("type", "").upper()
 
 
 def filed_report(message: Message) -> str:
@@ -67,6 +84,8 @@ def trust_confidence(trust: str) -> float | None:
 def apply_form(message: Message, result: AnalysisResult | None) -> AnalysisResult | None:
     """``result`` with the sender's own judgement from the form in place of the guesses."""
     kind = filed_report(message)
+    if not kind and statrep(message) and message.fields.get("conditions"):
+        kind = "STATREP"                     # a Commstat StatRep: its conditions only
     if not kind:
         return result
     fields = message.fields
@@ -86,11 +105,14 @@ def apply_form(message: Message, result: AnalysisResult | None) -> AnalysisResul
         elif category == "routine":
             category = "Military Conflict" if kind == "SPOTREP" else "Infrastructure"
         urgency = urgency if base.newsworthy else "medium"
-    else:                                    # a StatRep: news when something isn't Green
+    else:
+        # A StatRep is news when something isn't Green. All Green says nothing either way: a QST
+        # sent as a StatRep (K9DGY's) is judged by its words.
         colours = {colour for _label, _value, colour in conditions(message)}
         if "Red" in colours or "Yellow" in colours:
             newsworthy = True
-            urgency = "high" if "Red" in colours else "medium"
+            raised = "high" if "Red" in colours else "medium"
+            urgency = raised if RANK[raised] > RANK.get(urgency, 0) or not base.newsworthy else urgency
             category = stated or (category if base.newsworthy else "Infrastructure")
             reasons.append("StatRep " + ("Red" if "Red" in colours else "Yellow"))
         elif stated and base.newsworthy:
@@ -106,7 +128,8 @@ def apply_form(message: Message, result: AnalysisResult | None) -> AnalysisResul
     confidence = trust_confidence(fields.get("trust", ""))
     if confidence is None and not base.newsworthy and newsworthy:
         confidence = 0.6                     # a filed report the keywords didn't recognise
-    terms = tuple(dict.fromkeys((*base.matched_terms, f"{kind.title().replace('rep', 'Rep')}", *reasons)))
+    named = (kind.title().replace("rep", "Rep"),) if filed_report(message) else ()
+    terms = tuple(dict.fromkeys((*base.matched_terms, *named, *reasons)))
     return replace(base, newsworthy=newsworthy, category=category if newsworthy else base.category,
                    urgency=urgency, confidence=base.confidence if confidence is None else confidence,
                    matched_terms=terms)

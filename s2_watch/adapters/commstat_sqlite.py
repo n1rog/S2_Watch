@@ -32,14 +32,24 @@ class CommstatSQLiteAdapter(ApplicationAdapter):
                     "alerts": "id, datetime, from_callsign, target, title, message, color, alert_id",
                     "statrep": "id, datetime, from_callsign, target, comments, grid, scope, sr_id",
                 }
+                conditions = ", ".join(("map", "power", "water", "med", "telecom", "travel", "internet", "fuel",
+                                        "food", "crime", "civil", "political"))
+                full = {
+                    "statrep": f"id, datetime, from_callsign, target, comments, grid, scope, sr_id, {conditions}",
+                }
                 for table, columns in queries.items():
-                    try:
-                        found = connection.execute(
-                            f"SELECT {columns} FROM {table} WHERE id > ? ORDER BY id",
-                            (self._last_ids[table],),
-                        ).fetchall()
-                    except sqlite3.OperationalError:
-                        found = []
+                    found = []
+                    for chosen in (full.get(table), columns):     # an older Commstat lacks the conditions
+                        if not chosen:
+                            continue
+                        try:
+                            found = connection.execute(
+                                f"SELECT {chosen} FROM {table} WHERE id > ? ORDER BY id",
+                                (self._last_ids[table],),
+                            ).fetchall()
+                            break
+                        except sqlite3.OperationalError:
+                            found = []
                     rows.extend((table, row) for row in found)
         except sqlite3.Error as error:
             self.status = "Database unavailable"
@@ -66,6 +76,14 @@ class CommstatSQLiteAdapter(ApplicationAdapter):
             else:
                 content = row["comments"] or ""
                 fields.update({"grid": row["grid"] or "", "scope": row["scope"] or "", "message_id": row["sr_id"] or ""})
+                if "power" in row.keys():
+                    from s2_watch.form_reports import commstat_conditions
+
+                    codes = commstat_conditions(row[name] for name in ("map", "power", "water", "med", "telecom",
+                                                                       "travel", "internet", "fuel", "food", "crime",
+                                                                       "civil", "political"))
+                    if codes:
+                        fields["conditions"] = codes
             messages.append(
                 Message(
                     self.application_name,

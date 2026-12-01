@@ -41,13 +41,19 @@ class MagCommstatSQLiteAdapter(ApplicationAdapter):
                         "id, utc, from_call, to_call, remarks, grid, scope, msg_id",
                     ),
                 ):
-                    try:
-                        table_rows = connection.execute(
-                            f"SELECT {columns} FROM {table} WHERE id > ? ORDER BY id",
-                            (self._last_ids[table],),
-                        ).fetchall()
-                    except sqlite3.OperationalError:
-                        table_rows = []
+                    table_rows = []
+                    # The StatRep's conditions, if this MagCommstat has them.
+                    extra = ", map, powr, h2o, med, comm, trvl, inet, fuel, food, crime, civil, pol" \
+                        if table == "statrep" else ""
+                    for chosen in dict.fromkeys((columns + extra, columns)):
+                        try:
+                            table_rows = connection.execute(
+                                f"SELECT {chosen} FROM {table} WHERE id > ? ORDER BY id",
+                                (self._last_ids[table],),
+                            ).fetchall()
+                            break
+                        except sqlite3.OperationalError:
+                            table_rows = []
                     rows.extend((table, row) for row in table_rows)
         except sqlite3.Error as error:
             self.status = "Database unavailable"
@@ -77,6 +83,13 @@ class MagCommstatSQLiteAdapter(ApplicationAdapter):
             else:
                 raw_content = row["remarks"] or ""
                 fields.update({"grid": row["grid"] or "", "scope": row["scope"] or "", "message_id": row["msg_id"] or ""})
+                if "powr" in row.keys():
+                    from s2_watch.form_reports import commstat_conditions
+
+                    codes = commstat_conditions(row[name] for name in ("map", "powr", "h2o", "med", "comm", "trvl",
+                                                                       "inet", "fuel", "food", "crime", "civil", "pol"))
+                    if codes:
+                        fields["conditions"] = codes
             messages.append(
                 Message(
                     source_application=self.application_name,
