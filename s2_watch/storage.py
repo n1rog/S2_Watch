@@ -608,6 +608,61 @@ class SQLiteStore:
             reports.append((int(report_id), message, result))
         return reports
 
+    @staticmethod
+    def _message_row(application, form_name, raw, received_at, fields_json) -> Message:
+        try:
+            fields = json.loads(fields_json) if fields_json else {}
+        except ValueError:
+            fields = {}
+        when = datetime.fromisoformat(received_at)
+        return Message(application, raw, received_at=when if when.tzinfo else when.replace(tzinfo=timezone.utc),
+                       form_name=form_name, fields={str(k): str(v) for k, v in fields.items()})
+
+    def radio_traffic(self, since: datetime, until: datetime | None = None) -> list[dict]:
+        """Every saved radio message (not OSINT) received since ``since``, oldest first, with its
+        report's judgement: for the Radio tab (s2_watch.radio_traffic.group folds the copies)."""
+        rows = self.connection.execute(
+            """SELECT m.id, m.source_application, m.form_name, m.raw_content, m.received_at, m.fields_json,
+                      m.report_id, r.event_id, r.newsworthy, r.category, r.urgency, r.exercise, r.state
+               FROM messages m LEFT JOIN reports r ON r.id = m.report_id
+               WHERE m.source_application != 'OSINT' AND m.received_at >= ? AND m.received_at <= ?
+               ORDER BY m.received_at, m.id""",
+            (utc_iso(since), utc_iso(until) if until else "9999"),
+        ).fetchall()
+        return [{"message_id": int(row[0]), "message": self._message_row(*row[1:6]), "report_id": row[6],
+                 "event_id": row[7], "newsworthy": bool(row[8]), "category": row[9] or "routine",
+                 "urgency": row[10] or "low", "exercise": row[11] or "", "state": row[12] or ""} for row in rows]
+
+    def report_copies(self, report_id: int) -> list[tuple[int, Message]]:
+        """Every copy of a report that arrived, oldest first: (message id, message)."""
+        rows = self.connection.execute(
+            """SELECT id, source_application, form_name, raw_content, received_at, fields_json
+               FROM messages WHERE report_id = ? ORDER BY received_at, id""", (report_id,)).fetchall()
+        return [(int(row[0]), self._message_row(*row[1:])) for row in rows]
+
+    def station_messages(self, call: str, since: datetime, limit: int = 200) -> list[tuple[int, Message]]:
+        """Radio messages a station sent since ``since``, newest first."""
+        call = call.strip().upper()
+        if not call:
+            return []
+        rows = self.connection.execute(
+            """SELECT id, source_application, form_name, raw_content, received_at, fields_json
+               FROM messages
+               WHERE source_application != 'OSINT' AND received_at >= ?
+                 AND (fields_json LIKE ? OR raw_content LIKE ? OR fields_json LIKE ?)
+               ORDER BY received_at DESC, id DESC LIMIT ?""",
+            (utc_iso(since), f'%"sender": "{call}"%', f'%{call}%', f'%"from": "{call}"%', limit * 3)).fetchall()
+        from s2_watch.radio_traffic import enrich, sender_of
+
+        found = []
+        for row in rows:
+            message = enrich(self._message_row(*row[1:]))
+            if sender_of(message) == call:
+                found.append((int(row[0]), message))
+            if len(found) >= limit:
+                break
+        return found
+
     def earliest_received_at(self, message_id: int, received_at: datetime) -> datetime:
         """The earliest time known for a message, keeping the stored one in step.
 
