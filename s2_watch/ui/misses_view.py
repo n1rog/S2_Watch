@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QFontDatabase
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QLineEdit, QMenu, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from s2_watch.adapters.flmsg_files import source_lines as flmsg_source_lines
 from s2_watch.analysis.base import AnalysisResult
 from s2_watch.analysis.categories import NEWS_CATEGORIES
 from s2_watch.analysis.ollama import readable_text
@@ -323,11 +325,15 @@ class MissesView(QWidget):
         _key, message, result = miss
         dialog = QDialog(self)
         dialog.setWindowTitle("Possible miss — full message")
-        dialog.resize(680, 440)
+        dialog.resize(760, 560)
         details = [f"Heard: {self.format_time(message.received_at)}   Source: {message.source_application}",
                    f"Model: {result.category}, {result.urgency} urgency, {result.confidence:.0%} — {result.summary}", "",
                    "Message:", readable_text(message)]
-        if message.raw_content.strip().startswith("{") or message.fields:
+        if message.source_application == "FLMSG":
+            # Who sent and wrote it, when, in which form, and the whole file (a digest item is one part of it).
+            directory = self.store.get_setting("flmsg.directory", str(Path.home() / ".nbems/ICS/messages"))
+            details += ["", *flmsg_source_lines(message.fields, directory, self.format_time)]
+        elif message.raw_content.strip().startswith("{") or message.fields:
             details += ["", "As received:", message.raw_content,
                         json.dumps(message.fields, indent=1) if message.fields else ""]
         text = QPlainTextEdit("\n".join(details))

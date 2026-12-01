@@ -285,6 +285,27 @@ def test_flmsg_file_adapter_reads_new_message_files(tmp_path: Path) -> None:
     assert adapter.read_messages() == []
 
 
+def test_flmsg_files_say_who_sent_and_wrote_them_when_and_in_which_form(tmp_path: Path) -> None:
+    from s2_watch.adapters.flmsg_files import source_lines
+
+    message_file = tmp_path / "SNAPSHOT.sig.b2s"
+    message_file.write_text(
+        "<flmsg>4.0.24\n:hdr_fm:22 \nKG5RKW 20263011040052\n:hdr_ed:21 \nN1ROG 20262911215558\n<blankform>\n"
+        ":mg:40 BEG FLMSG DE MAGNET S2\n1. FEDERAL INTRUSIONS\nEND FLMSG\n", encoding="utf-8")
+    [message] = FLMSGFileAdapter(tmp_path).read_messages()
+    fields = message.fields
+    assert (fields["sender"], fields["sent_at"]) == ("KG5RKW", "2026-11-30T04:00:52+00:00")    # YYYYDDMM, UTC
+    assert (fields["edited_by"], fields["edited_at"]) == ("N1ROG", "2026-11-29T21:55:58+00:00")
+    assert fields["form_kind"].startswith("Blank form") and fields["flmsg_version"] == "4.0.24"
+    lines = source_lines({"filename": "SNAPSHOT.sig.b2s", "digest_item": "1 of 9"}, tmp_path)   # saved before 0.65.3
+    text = "\n".join(lines)
+    assert "Sent by:        KG5RKW  (30 Nov 2026 04:00Z)" in text
+    assert "Last edited by: N1ROG  (29 Nov 2026 21:55Z)" in text
+    assert "1 of 9" in text and "END FLMSG" in text                # the whole file
+    message_file.unlink()
+    assert "no longer in the FLMSG folder" in "\n".join(source_lines(fields, tmp_path))
+
+
 def test_js8superspotter_adapter_reads_structured_tables(tmp_path: Path) -> None:
     database = tmp_path / "js8spotter.db"
     connection = __import__("sqlite3").connect(database)

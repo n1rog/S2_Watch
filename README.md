@@ -605,7 +605,10 @@ Commstat has a separate legacy SQLite adapter for its `traffic.db3` schema,
 including its `messages`, `alerts`, and `statrep` tables.
 
 FLMSG integration reads new `.k2s`, `.b2s`, and `.wrap` files from its
-message directory, defaulting to `~/.nbems/ICS/messages`.
+message directory, defaulting to `~/.nbems/ICS/messages`. Each file's header gives the
+station that last sent it (`hdr_fm`), the one that last edited it (`hdr_ed`), their times
+(YYYYDDMMhhmmss, UTC) and the form; a possible miss's full-message view shows these and
+the whole file.
 
 JS8SuperSpotter integration reads its local SQLite database (SpotterX, its
 successor, uses the same layout at `~/MyApps/SpotterX/js8spotter.db`), including
