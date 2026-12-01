@@ -341,6 +341,46 @@ Keyword Noise, Metrics). The 🔔 beside the clock keeps the last 20 status-bar 
 their times (a notice about an event opens it), so none is lost after 10 seconds. Empty event
 lists say why and what to do.
 
+## Radio traffic, SitReps and StatReps
+
+The **Radio** tab (second) lists the watch period's radio traffic (every source but OSINT)
+as an operator reads it (`s2_watch/radio_traffic.py`, `s2_watch/ui/radio_view.py`): one row
+per report with every application a copy came through (**Via**), From and To, the type
+(SitRep, StatRep, SpotRep, QST, Alert, RFI, Bulletin, Digest, Form, Message), where the
+message says it is, and the sender's own details (a SitRep's precedence, status, category
+and trust; a StatRep's conditions). A digest's items sit under it, all of them, those no
+watch form kept as well, and an item with control characters or undecodable bytes is
+marked garbled in reception. Filters: All, My traffic (by, to, or to one of **My nets**;
+empty, the groups the operator sends to), QSTs & alerts, SitReps & StatReps, Stations (each
+station's latest StatRep), and a station or group. **Larger text** enlarges the list.
+
+The **message window** (`s2_watch/ui/message_window.py`), from the Radio tab, Live Monitor,
+the Reports list or an event's **whole message** link, shows a form as a card with its
+conditions in colour, the narrative, every copy (`SQLiteStore.report_copies`), the source in
+full (a FLMSG file's header and text, JS8Call's frequency and SNR, the fields), the station
+(`SQLiteStore.station_messages`) and a QSL ready to copy for a FLMSG report received, or for a
+message asking to confirm one (`SQLiteStore.find_flmsg`).
+
+FLMSG custom forms are read by their labels (`s2_watch/flmsg_forms.py`): the newest version
+of each form only, S2 Watch's own copy (`s2_watch/data/flmsg_forms.json`, written by
+`python3 tools/make_flmsg_forms.py` from `~/.nbems/CUSTOM`) or a newer one in that folder.
+Older versions' short codes are matched to the newest's choices (`R`, `T`, `TM`, `G`, `06`);
+a message with words in two or more of the newest version's list fields was numbered by
+another version and is shown by field number. Commstat, MagCommstat and JS8SuperSpotter
+StatReps bring their 12 conditions (1 Green, 2 Yellow, 3 Red, 4 Unknown); fields a source
+adds later reach messages saved before when they are read again.
+
+The sender's judgement takes the place of the analyzer's (`s2_watch/form_reports.py`): a
+FLMSG SitRep or SpotRep is always kept and news, with the form's category; Priority,
+Immediate or Flash precedence is high urgency; Resolved is low urgency and closes the event;
+the source trust sets the confidence (it doesn't confirm an event); a StatRep with a Red
+condition is high urgency, Yellow medium, and all Green leaves it to its words. The form's
+grid places it. A digest's items keep only the form's sender, recipient, DTG and trust.
+
+On the map a StatRep's marker is ringed by its worst condition. **Radio only** under the
+map lists only events and reports with a radio source. **Configuration → Radio operator
+layout** hides History, Possible Misses, Reports and Metrics. Live Monitor shows From and To.
+
 ## Needs Review
 
 The first tab lists everything waiting on the operator, newest first, with a count on the

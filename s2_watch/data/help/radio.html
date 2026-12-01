@@ -1,0 +1,101 @@
+<h1>Radio traffic, SitReps and StatReps</h1>
+<p>The <b>Radio</b> tab lists the watch period's radio traffic as an operator reads it: who sent what to whom, through
+which application, and what the sender's own form says. Double-click anything to read it whole.</p>
+
+<h2>The Radio tab</h2>
+<p>One row per report, however many copies arrived: a QST heard through Commstat and MagCommstat is one row whose
+<b>Via</b> column reads <i>Commstat, MagCommstat (2)</i>. News and official feeds aren't listed here (they are on the Map
+and Events tabs).</p>
+<table>
+<tr><th>Column</th><th>What it shows</th></tr>
+<tr><td>Time</td><td>When the first copy was heard (Zulu or local, as the clock shows)</td></tr>
+<tr><td>From / To</td><td>The sending station and the station or group it was sent to (<code>@GHOSTNET</code>, <code>MR09</code>,
+<code>N1ROG</code>). For a FLMSG form, the form's own <i>From</i> and <i>To</i></td></tr>
+<tr><td>Type</td><td>SitRep, StatRep, SpotRep, QST, Alert, RFI, Bulletin (APRS), Digest, Form, Message</td></tr>
+<tr><td>Where</td><td>The state and grid square the message itself gives</td></tr>
+<tr><td>Details</td><td>The sender's own judgement: a SitRep's <i>Priority · New · Infrastructure · Trusted / Medium</i>, a
+StatRep's conditions (<i>Power Red, Comms Yellow</i> or <i>All Green</i>), an alert's severity, a digest's items</td></tr>
+<tr><td>Via</td><td>Each application a copy came through, and how many copies</td></tr>
+<tr><td>Message</td><td>The words: for a FLMSG form, its subject and narrative, not its <code>L01,…</code> lines</td></tr>
+</table>
+<p>High-urgency news is in bold; exercise traffic is tinted purple. Drag a column's edge to resize it; <b>Larger text</b>
+makes the list easier to read across a room.</p>
+
+<h3>Filters</h3>
+<table>
+<tr><th>Show</th><th>Lists</th></tr>
+<tr><td><b>All</b></td><td>Every radio report in the watch period</td></tr>
+<tr><td><b>My traffic</b></td><td>Sent by you, to you, or to one of <b>My nets</b>. Type your nets there
+(<code>@MAGNET, @GHOSTNET, MR09</code>); left empty, they are the groups you send to</td></tr>
+<tr><td><b>QSTs &amp; alerts</b></td><td>QSTs (however they were sent: K9DGY's come as StatReps too), alerts and APRS bulletins</td></tr>
+<tr><td><b>SitReps &amp; StatReps</b></td><td>The reports stations filed: SitReps, SpotReps and StatReps from FLMSG, Commstat,
+MagCommstat and JS8Call</td></tr>
+<tr><td><b>Stations</b></td><td>Each station's latest StatRep: when, where, its conditions (the cell is red or yellow when
+something isn't Green; hover for every condition) and its remarks</td></tr>
+</table>
+<p><b>Station</b> narrows any of these to one call sign or group. Right-click a row for <b>Only traffic of K9DGY</b> or
+<b>About station K9DGY…</b>: when it was last heard, how often, through what, where, its latest StatRep and messages.</p>
+
+<h3>Digests</h3>
+<p>A message of numbered items (a MAGNET weekly snapshot, a regional bulletin) is one row with its items under it: open
+the arrow. Every item is listed, those kept as reports and those no watch form kept. An item radio reception mangled
+(stray control characters, �) is marked <b>⚠ garbled in reception: ask for a repeat</b>, so you can ask for a fill
+instead of trusting damaged text. A missing letter that is still a letter can't be noticed this way.</p>
+<div class="example"><p><b>Example.</b> <i>Digest · KG5RKW · 9 items · 6 kept as reports · ⚠ items 7, 8 garbled in
+reception: ask for a repeat</i>. Item 7 arrived as <code>FUEL: DIESEL 5.695 ta ub �oNempneiallm �SOUND</code>.</p></div>
+
+<h2>The message window</h2>
+<p>Double-click a message in the Radio tab, Live Monitor or the Reports list, or click <b>whole message</b> under a report
+in an event's panel. One window shows:</p>
+<ul>
+<li><b>The message as its sender wrote it.</b> A SitRep or StatRep is a card: precedence, status, category, source, trust,
+region, state, grid, area, DTG, and a StatRep's conditions as coloured cells (each named, not only coloured). Then the
+narrative in large type.</li>
+<li><b>Every copy received</b>: when, through what, and its id (a Commstat message id, a FLMSG file).</li>
+<li><b>The source</b> in full: a FLMSG file's header (who sent it and when, who last edited it, the form) and its whole
+text; JS8Call's frequency, offset and SNR; the fields each application gave.</li>
+<li><b>The station</b>: click the sender's call sign.</li>
+<li><b>A receipt.</b> For a SitRep, StatRep or other FLMSG form you received, a QSL ready to send
+(<code>QSL SITREP KT5DC-20261115-002234Z-10 RCVD 150024Z DE N1ROG</code>); <b>Copy QSL</b> puts it on the clipboard. A message
+asking for one (<i>SITREP KT5DC-20261115-002234Z SENT VIA FLMSG. PSE CONFIRM RECEIVED</i>) says whether you have that
+file and offers the same QSL. S2 Watch never sends it.</li>
+<li>From the Reports list, <b>S2 Watch's judgement</b> as well: category, urgency, confidence, how many copies.</li>
+</ul>
+
+<h2>How SitReps and StatReps are read</h2>
+<p>A FLMSG custom form arrives as numbered fields (<code>L03,R</code>). S2 Watch reads each by its label and choices from
+the form itself, using <b>only the newest version of each form</b>: the one S2 Watch carries (MAGNET SitRep, StatRep and
+General 1.1.1; AmRRON SitRep, StatRep 5.1, SpotRep and Blank form; AMCON Blank), or a newer one in FLMSG's
+<code>~/.nbems/CUSTOM</code> folder. Older versions number their fields the same way, and the short codes they sent are
+understood: <code>R</code> Routine, <code>T</code> Trusted, <code>TM</code> Trusted / Medium, <code>G</code> Green,
+<code>06</code> MR06. A message whose fields don't fit the newest version (MAGNET StatRep 1.1.0 had no Event Type, so its
+fields are numbered differently) shows its fields by number rather than under the wrong labels.</p>
+<p>Commstat, MagCommstat and JS8Call StatReps bring their 12 conditions (Map, Power, Water, Medical, Comms, Travel,
+Internet, Fuel, Food, Crime, Civil, Political; Commstat's 1 Green, 2 Yellow, 3 Red, 4 Unknown).</p>
+
+<h3>The sender's judgement comes first</h3>
+<table>
+<tr><th>The form says</th><th>S2 Watch</th></tr>
+<tr><td>A SitRep or SpotRep</td><td>Always kept and always news: a station filed an incident report</td></tr>
+<tr><td>Category Impacted (a MAGNET StatRep's Event Type)</td><td>The report's category</td></tr>
+<tr><td>Precedence Priority, Immediate or Flash</td><td>High urgency</td></tr>
+<tr><td>Status Resolved</td><td>Low urgency, and the event may close (“situation resolved”)</td></tr>
+<tr><td>Source Trust / Confidence</td><td>The report's confidence: Trusted / High 90%, Trusted / Medium 70%, Trusted / Low 50%;
+Questionable 20 points lower. It is shown with the report; it doesn't confirm an event, which still takes an official
+source or a second independent station</td></tr>
+<tr><td>Grid (of reported location), State</td><td>Where the report is placed</td></tr>
+<tr><td>A StatRep condition Red / Yellow</td><td>News, high / medium urgency. All Green says nothing either way: a QST sent
+as a StatRep is judged by its words</td></tr>
+</table>
+<p>A bulletin sent on a SitRep form (a weekly digest) is judged item by item by its words: the form's grid, state and
+category belong to one incident, not to each item.</p>
+
+<h2>Elsewhere</h2>
+<ul>
+<li><b>Map:</b> a StatRep's marker is ringed by its worst condition: red, yellow or green
+(<a href="help:map">Map</a>).</li>
+<li><b>Radio only</b>, beside Events | Reports under the map, lists only events and reports a radio source sent.</li>
+<li><b>Live Monitor</b> shows <b>From</b> and <b>To</b> for every message, and a form's words instead of its fields.</li>
+<li><b>Configuration → Radio operator layout</b> shows only Needs Review, Radio, Map, Events and Live Monitor; History,
+Possible Misses, Reports and Metrics come back when you untick it.</li>
+</ul>
