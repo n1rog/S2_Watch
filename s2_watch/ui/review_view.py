@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QButtonGroup, QHBoxLayout, QHeaderView, QLabel, QListWidget, QPushButton, QSplitter, QTableWidget,
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
@@ -14,16 +14,19 @@ from s2_watch.ui.exercise_style import tint_row
 
 
 class ReviewView(QWidget):
+    DEFAULT_WIDTHS = (130, 150, 420)      # When, Needs, Item; Detail takes the rest
+    HEADER_KEY = "review.header"
     EMPTY = ("Nothing needs you right now. New high-urgency events, AI assessments, scheduled briefings, "
              "single-source reports, possible misses and unsent drafts appear here.")
     act = Signal(object, str)          # a ReviewItem, "primary" or "secondary"
     draft_briefing = Signal()
     count_changed = Signal(int)
 
-    def __init__(self, items_for, situation_for, format_time, parent=None) -> None:
+    def __init__(self, items_for, situation_for, format_time, parent=None, store=None) -> None:
         """``items_for()``: the ReviewItems waiting; ``situation_for()``: HTML for the
-        situation panel."""
+        situation panel; ``store`` keeps the column widths the operator drags."""
         super().__init__(parent)
+        self.store = store
         self.items_for = items_for
         self.situation_for = situation_for
         self.format_time = format_time
@@ -56,8 +59,18 @@ class ReviewView(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)      # drag to resize
+        header.setStretchLastSection(True)
+        for column, width in enumerate(self.DEFAULT_WIDTHS):
+            self.table.setColumnWidth(column, width)
+        saved = store.get_setting(self.HEADER_KEY, "") if store is not None else ""
+        if saved:
+            header.restoreState(QByteArray.fromBase64(saved.encode()))
+        self._save_timer = QTimer(self)    # a drag resizes many times: save once it stops
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(1000)
+        self._save_timer.timeout.connect(self._save_header)
+        header.sectionResized.connect(lambda *_: self._save_timer.start())
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.cellDoubleClicked.connect(lambda *_: self._act("primary"))
         self.empty = QLabel(self.EMPTY)
@@ -106,6 +119,11 @@ class ReviewView(QWidget):
         self._timer.setInterval(3000)
         self._timer.timeout.connect(self.refresh)
         self._selection_changed()
+
+    def _save_header(self) -> None:
+        if self.store is not None:
+            self.store.set_setting(self.HEADER_KEY,
+                                   bytes(self.table.horizontalHeader().saveState().toBase64()).decode())
 
     def data_changed(self) -> None:
         self._timer.start()

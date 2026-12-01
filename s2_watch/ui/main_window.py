@@ -908,7 +908,8 @@ class MainWindow(QMainWindow):
         tabs.addTab(self.metrics_view, "Metrics")
         # Needs Review, the first tab: everything waiting on the operator.
         self.alerted_events: list[int] = []        # events a desktop alert was raised for (this session)
-        self.review_view = ReviewView(self.review_items, self.situation_html, self.format_display_time)
+        self.review_view = ReviewView(self.review_items, self.situation_html, self.format_display_time,
+                                      store=self.store)
         self.review_view.act.connect(self.review_act)
         self.review_view.draft_briefing.connect(self.draft_briefing)
         self.review_view.count_changed.connect(

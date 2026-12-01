@@ -87,3 +87,17 @@ def test_refreshing_the_review_list_leaves_the_database_writable(tmp_path) -> No
     other = sqlite3.connect(tmp_path / "s2.db", timeout=0.1)   # the monitor's connection
     other.execute("INSERT INTO settings(key, value) VALUES ('probe', '1')")
     other.commit()
+
+
+def test_needs_review_columns_can_be_dragged_and_are_remembered(main_window) -> None:
+    from s2_watch.ui.review_view import ReviewView
+
+    window = main_window()
+    store, view = window.store, window.review_view
+    header = view.table.horizontalHeader()
+    assert header.sectionResizeMode(2) == header.ResizeMode.Interactive
+    view.table.setColumnWidth(2, 260)                   # as a drag does
+    view._save_timer.timeout.emit()
+    again = ReviewView(lambda: [], lambda: "", str, store=store)
+    assert again.table.columnWidth(2) == 260
+    again.deleteLater()
