@@ -8,6 +8,7 @@ from s2_watch.analysis.base import AnalysisResult, NewsAnalyzer
 from s2_watch.adapters.analyst import ENTRY_TYPE
 from s2_watch.digest import split_digest
 from s2_watch.exercise import mark_exercise
+from s2_watch.form_reports import apply_form, filed_report
 from s2_watch.models import ANY_APPLICATION, Message, WatchForm
 from s2_watch.storage import FUTURE_GRACE, SQLiteStore
 
@@ -52,6 +53,7 @@ def legacy_message_key(message: Message) -> str:
 # Net applications whose QSTs and alerts are broadcasts meant as news for every station.
 BROADCAST_APPLICATIONS = ("MagCommstat", "Commstat")
 BROADCASTS_FORM = "QSTs and alerts"
+FILED_REPORTS_FORM = "SitReps and StatReps"
 
 
 def is_broadcast(message: Message) -> bool:
@@ -131,6 +133,8 @@ class Monitor:
             matching = [WatchForm("OSINT", "Analyst entries", "")]
         if not matching and is_broadcast(message):
             matching = [WatchForm(message.source_application, BROADCASTS_FORM, "")]
+        if not matching and filed_report(message):     # a station filed a SitRep, SpotRep or StatRep
+            matching = [WatchForm(message.source_application, FILED_REPORTS_FORM, "")]
         if not matching:
             if self.on_unmatched:
                 self.on_unmatched(message)
@@ -152,6 +156,8 @@ class Monitor:
         # The analyzer's own verdict is saved (and reused); exercise and test traffic is then
         # handled by the current exercise setting.
         analysis = result
+        # A SitRep's own category, precedence, status and trust over the analyzer's guesses.
+        result = apply_form(matched, result) if not entry else result
         if result is not None:
             result = mark_exercise(matched, result, self.exercise_in_progress)
         if result is not None and result.newsworthy:

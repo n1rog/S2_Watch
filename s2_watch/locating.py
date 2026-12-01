@@ -571,8 +571,7 @@ class LocationResolver:
             if len(grid) == 6:
                 lat, lon = maidenhead_to_coordinates(grid)
                 found.append(ResolvedLocation("precise", lat, lon, f"Grid {grid.upper()}"))
-        found.extend(self._statrep_grid(fields, 6))
-        return found
+        return self._with_statrep_grid(found, fields, 6)
 
     def _grid(self, upper, text, fields, context, message):
         found = []
@@ -580,18 +579,26 @@ class LocationResolver:
             if len(grid) == 4:
                 lat, lon = maidenhead_to_coordinates(grid)
                 found.append(ResolvedLocation("grid", lat, lon, f"Grid {grid.upper()}"))
-        found.extend(self._statrep_grid(fields, 4))
-        return found
+        return self._with_statrep_grid(found, fields, 4)
+
+    def _with_statrep_grid(self, found, fields, length):
+        """The form's grid in place of the same grid read from its text (named once)."""
+        form = self._statrep_grid(fields, length)
+        points = {(location.lat, location.lon) for location in form}
+        return [location for location in found if (location.lat, location.lon) not in points] + form
 
     def _statrep_grid(self, fields, length):
-        if "STATREP" not in fields.get("type", "").upper():
+        # A FLMSG SitRep, SpotRep or StatRep gives the grid "of reported location".
+        form = fields.get("report", "") in ("SITREP", "SPOTREP", "STATREP") and fields.get("report_grid")
+        if "STATREP" not in fields.get("type", "").upper() and not form:
             return []
-        grid = (fields.get("grid") or fields.get("gridsquare") or "").strip()
+        grid = ((fields.get("report_grid") if form else "") or fields.get("grid") or fields.get("gridsquare") or "").strip()
         coordinates = maidenhead_to_coordinates(grid) if len(grid) == length else None
         if not coordinates:
             return []
+        kind = {"SITREP": "SitRep", "SPOTREP": "SpotRep"}.get(fields.get("report", ""), "StatRep") if form else "StatRep"
         return [ResolvedLocation("precise" if length == 6 else "grid", *coordinates,
-                                 f"StatRep area, grid {grid.upper()}")]
+                                 f"{kind} area, grid {grid[:4].upper()}{grid[4:].lower()}")]
 
     def _city(self, upper, text, fields, context, message):
         g = self.gazetteer

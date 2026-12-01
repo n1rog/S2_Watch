@@ -100,6 +100,14 @@ def split_digest(message: Message) -> list[Message] | None:
     for index, (section, lines) in enumerate(items, start=1):
         text = " ".join(lines)
         fields = dict(message.fields)
+        if fields.get("form_fields"):
+            # A bulletin sent on a SitRep form: where, what and how urgent were the form's, not each item's.
+            from s2_watch.flmsg_forms import ROLES, WHOLE_MESSAGE_FIELDS
+
+            for role, _names in ROLES:
+                if role not in WHOLE_MESSAGE_FIELDS:
+                    fields.pop(role, None)
+            fields.pop("conditions", None)
         fields.update({
             "message_id": f"{parent_id}#{index}",
             "digest": title,

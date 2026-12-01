@@ -148,6 +148,13 @@ class FLMSGFileAdapter(ApplicationAdapter):
             "path": str(path),
         }
         fields.update({key: value for key, value in parse_header(content).items() if key != "sender"})
+        if body.startswith("CUSTOM_FORM,"):
+            # A SitRep, StatRep or other custom form: its fields by their labels (s2_watch.flmsg_forms).
+            from s2_watch.flmsg_forms import decode, message_fields
+
+            decoded = decode(body)
+            if decoded is not None:
+                fields.update(message_fields(decoded))
         return Message(self.application_name, body, fields=fields)
 
     def close(self) -> None:

@@ -1,0 +1,1200 @@
+[
+ {
+  "file": "AMCON_BLANKv4.html",
+  "title": "AMCOM_BLANKv4",
+  "fields": [
+   [
+    "L05",
+    "To",
+    "Recipient",
+    "text",
+    {}
+   ],
+   [
+    "L04",
+    "From",
+    "Sender",
+    "text",
+    {}
+   ],
+   [
+    "L031",
+    "Message Precedence",
+    "",
+    "choice",
+    {
+     "R": "Routine",
+     "P": "Priority",
+     "I": "Immediate",
+     "F": "Flash"
+    }
+   ],
+   [
+    "L03",
+    "DTG",
+    "YYMMDD-HHMMZ",
+    "text",
+    {}
+   ],
+   [
+    "L06",
+    "Subject",
+    "Short description of topic",
+    "text",
+    {}
+   ],
+   [
+    "L07",
+    "Message",
+    "Enter message.",
+    "long",
+    {}
+   ]
+  ]
+ },
+ {
+  "file": "amrron_blank_Form_V5.00.html",
+  "title": "AmRRON Blank Form 5.00",
+  "fields": [
+   [
+    "L01",
+    "To",
+    "Recipient",
+    "text",
+    {}
+   ],
+   [
+    "L02",
+    "From",
+    "Sender",
+    "text",
+    {}
+   ],
+   [
+    "L03",
+    "Message Precedence",
+    "",
+    "choice",
+    {
+     "R": "Routine",
+     "P": "Priority",
+     "I": "Immediate",
+     "F": "Flash"
+    }
+   ],
+   [
+    "L04",
+    "DTG",
+    "YYMMDD-HHMMZ",
+    "text",
+    {}
+   ],
+   [
+    "L05",
+    "Subject",
+    "Short description of topic",
+    "text",
+    {}
+   ],
+   [
+    "L06",
+    "Message",
+    "Enter message.",
+    "long",
+    {}
+   ]
+  ]
+ },
+ {
+  "file": "amrron_sitrep_V5.00.html",
+  "title": "AmRRON Situation Report (SitRep) 5.00",
+  "fields": [
+   [
+    "L01",
+    "To",
+    "Recipient",
+    "text",
+    {}
+   ],
+   [
+    "L02",
+    "From",
+    "Sender",
+    "text",
+    {}
+   ],
+   [
+    "L03",
+    "Message Precedence",
+    "",
+    "choice",
+    {
+     "R": "Routine",
+     "P": "Priority",
+     "I": "Immediate",
+     "F": "Flash"
+    }
+   ],
+   [
+    "L04",
+    "State",
+    "ST",
+    "text",
+    {}
+   ],
+   [
+    "L05",
+    "Grid",
+    "Of reported location",
+    "text",
+    {}
+   ],
+   [
+    "L06",
+    "Size and Scope",
+    "",
+    "choice",
+    {
+     "L": "Local",
+     "R": "Regional",
+     "N": "National",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L07",
+    "DTG",
+    "YYMMDD-HHMMz",
+    "text",
+    {}
+   ],
+   [
+    "L08",
+    "Expiration",
+    "YYMMDD-HHMMz",
+    "text",
+    {}
+   ],
+   [
+    "L09",
+    "Status",
+    "Incident Status",
+    "choice",
+    {
+     "N": "New",
+     "O": "Ongoing",
+     "R": "Resolved",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L10",
+    "Narrative",
+    "Concisely describe the situation",
+    "long",
+    {}
+   ]
+  ]
+ },
+ {
+  "file": "amrron_spotrep_V5.00.html",
+  "title": "AmRRON Spot Report V5.00",
+  "fields": [
+   [
+    "L01",
+    "TO",
+    "Recipient",
+    "text",
+    {}
+   ],
+   [
+    "L02",
+    "From",
+    "Sender",
+    "text",
+    {}
+   ],
+   [
+    "L03",
+    "Precedence",
+    "",
+    "choice",
+    {
+     "R": "ROUTINE",
+     "P": "PRIORITY",
+     "O": "IMMEDIATE",
+     "Z": "FLASH"
+    }
+   ],
+   [
+    "L04",
+    "Current DTG",
+    "YYYYMMDD-HHMMZ Use UTC",
+    "text",
+    {}
+   ],
+   [
+    "L05",
+    "Size",
+    "Platoon? Battalion? #Vehicles #Persons",
+    "text",
+    {}
+   ],
+   [
+    "L06",
+    "Activity",
+    "Convoy, Checkpoint, Patrol, Cordon, Training, Interrogation, Relocating/evacuating Citizens, Etc",
+    "text",
+    {}
+   ],
+   [
+    "L07",
+    "Location",
+    "GPS/Grid Coord, address, road name/#, Direction, proximity to landmarks, nearest town, etc.",
+    "text",
+    {}
+   ],
+   [
+    "L08",
+    "Unit",
+    "Domestic/Foreign, Police, Military, branch, guard/reserve, Unit Designation, civ supt, volunteer, etc.",
+    "text",
+    {}
+   ],
+   [
+    "L09",
+    "Time & Duration (Time/Date Group",
+    "",
+    "text",
+    {}
+   ],
+   [
+    "L10",
+    "Equipment",
+    "Weapons, equip, supplies, vehicles, armor, etc.",
+    "text",
+    {}
+   ],
+   [
+    "L11",
+    "Narrative/Comments",
+    "",
+    "long",
+    {}
+   ]
+  ]
+ },
+ {
+  "file": "amrron_statrep_V5.1.html",
+  "title": "AmRRON Status Report 5.1",
+  "fields": [
+   [
+    "L01a",
+    "To",
+    "Recipient",
+    "text",
+    {}
+   ],
+   [
+    "L01b",
+    "From",
+    "Sender",
+    "text",
+    {}
+   ],
+   [
+    "L02",
+    "Size and Scope",
+    "",
+    "choice",
+    {
+     "": "My Location",
+     "C": "My Community",
+     "N": "My County",
+     "R": "My Region",
+     "O": "Other Locaton"
+    }
+   ],
+   [
+    "L03",
+    "DTG",
+    "YYMMDD-HHMMz",
+    "text",
+    {}
+   ],
+   [
+    "L04",
+    "State",
+    "State",
+    "text",
+    {}
+   ],
+   [
+    "L05",
+    "Grid",
+    "Of reported locaton",
+    "text",
+    {}
+   ],
+   [
+    "L06",
+    "Map Pin",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red"
+    }
+   ],
+   [
+    "L07",
+    "Commercial Power",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L08",
+    "Public Water",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L09",
+    "Medical",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L10",
+    "Over Air Comms",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L11",
+    "Travel Conditions",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L12",
+    "Internet",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L13",
+    "Fuel",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L14",
+    "Food",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L15",
+    "Criminal Activity",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L16",
+    "Civil",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L17",
+    "Political",
+    "",
+    "choice",
+    {
+     "": "Green",
+     "Y": "Yellow",
+     "R": "Red",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L18",
+    "Brief remarks",
+    "If reporting conditions other than your own location, enter the City and State before any remarks.",
+    "long",
+    {}
+   ]
+  ]
+ },
+ {
+  "file": "magnet_general_V1.1.1.html",
+  "title": "MAGNET General Use Form - v1.1.1",
+  "fields": [
+   [
+    "L01",
+    "Date/Time/Msg ID",
+    "YYMMDD-HHMMz",
+    "text",
+    {}
+   ],
+   [
+    "L02",
+    "To",
+    "Recipients Callsign or Group",
+    "text",
+    {}
+   ],
+   [
+    "L03",
+    "From",
+    "Your Callsign or Region",
+    "text",
+    {}
+   ],
+   [
+    "L04",
+    "Msg Precedence",
+    "Current Status",
+    "choice",
+    {
+     "Precedence Not Selected ": "--Please Select a Precedence--",
+     "Routine": "Routine",
+     "Priority": "Priority"
+    }
+   ],
+   [
+    "L05",
+    "Region",
+    "Which Region is Most Affected?",
+    "choice",
+    {
+     "Region Not Selected ": "--Please Select a Region--",
+     "MR01": "MR01",
+     "MR02": "MR02",
+     "MR03": "MR03",
+     "MR04": "MR04",
+     "MR05": "MR05",
+     "MR06": "MR06",
+     "MR07": "MR07",
+     "MR08": "MR08",
+     "MR09": "MR09",
+     "MR10": "MR10",
+     "ALL": "All Regions"
+    }
+   ],
+   [
+    "L06",
+    "Subject",
+    "What is the Msg Subject",
+    "text",
+    {}
+   ],
+   [
+    "L07",
+    "Message",
+    "Enter your message",
+    "long",
+    {}
+   ]
+  ]
+ },
+ {
+  "file": "magnet_sitrep_V1.1.1.html",
+  "title": "MAGNET Situation Report (SitRep) v1.1.1",
+  "fields": [
+   [
+    "L01",
+    "To",
+    "Recipient",
+    "text",
+    {}
+   ],
+   [
+    "L02",
+    "From",
+    "Sender",
+    "text",
+    {}
+   ],
+   [
+    "L03",
+    "Message Precedence",
+    "What is the msg urgency",
+    "choice",
+    {
+     "Precedence Not Selected ": "--Please Select a Precedence--",
+     "R": "Routine",
+     "P": "Priority"
+    }
+   ],
+   [
+    "L04",
+    "Incident Status",
+    "What is the current status of this news?",
+    "choice",
+    {
+     "Status Not Selected ": "--Please Select a Status--",
+     "N": "New",
+     "O": "Ongoing",
+     "R": "Resolved",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L05",
+    "Category Impacted",
+    "What is the category of the report?",
+    "choice",
+    {
+     "Cat Not Selected ": "--Please Select a Category--",
+     "U": "Civil Unrest",
+     "E": "Economy",
+     "P": "Politics",
+     "I": "Infrastructure",
+     "C": "Crime",
+     "T": "Terrorism",
+     "M": "Military Conflict",
+     "W": "Climate / Environment",
+     "H": "Health / Wellness",
+     "S": "Supply Chain"
+    }
+   ],
+   [
+    "L06",
+    "News Source",
+    "Where did you discover this news?",
+    "choice",
+    {
+     "Source Not Selected ": "--Please Select a Source--",
+     "LN": "Local News",
+     "NN": "Nat'l News",
+     "IN": "Internat'l News",
+     "H": "Human",
+     "SM": "Social Media",
+     "R": "Website"
+    }
+   ],
+   [
+    "L07",
+    "Source Trust / Confidence",
+    "",
+    "choice",
+    {
+     "": "--Select Trust / Confidence--",
+     "TH": "Trusted / High",
+     "TM": "Trusted / Medium",
+     "TL": "Trusted / Low",
+     "QH": "Questionable / High",
+     "QM": "Questionable / Medium",
+     "QL": "Questionable / Low",
+     "UH": "Unknown / High",
+     "UM": "Unknown / Medium",
+     "UL": "Unknown / Low"
+    }
+   ],
+   [
+    "L08",
+    "Impacted Region",
+    "",
+    "choice",
+    {
+     "Region Not Selected ": "--Please Select a Region--",
+     "01": "MR01",
+     "02": "MR02",
+     "03": "MR03",
+     "04": "MR04",
+     "05": "MR05",
+     "06": "MR06",
+     "07": "MR07",
+     "08": "MR08",
+     "09": "MR09",
+     "10": "MR10",
+     "A": "All Regions"
+    }
+   ],
+   [
+    "L09",
+    "State",
+    "",
+    "choice",
+    {
+     "State Not Selected ": "--Please Select a State--",
+     "AL": "Alabama",
+     "AK": "Alaska",
+     "AZ": "Arizona",
+     "AR": "Arkansas",
+     "CA": "California",
+     "CO": "Colorado",
+     "CT": "Connecticut",
+     "DE": "Delaware",
+     "FL": "Florida",
+     "GA": "Georgia",
+     "HI": "Hawaii",
+     "ID": "Idaho",
+     "IL": "Illinois",
+     "IN": "Indiana",
+     "IA": "Iowa",
+     "KS": "Kansas",
+     "KY": "Kentucky",
+     "LA": "Louisiana",
+     "ME": "Maine",
+     "MD": "Maryland",
+     "MA": "Massachusetts",
+     "MI": "Michigan",
+     "MN": "Minnesota",
+     "MS": "Mississippi",
+     "MO": "Missouri",
+     "MT": "Montana",
+     "NE": "Nebraska",
+     "NV": "Nevada",
+     "NH": "New Hampshire",
+     "NJ": "New Jersey",
+     "NM": "New Mexico",
+     "NY": "New York",
+     "NC": "North Carolina",
+     "ND": "North Dakota",
+     "OH": "Ohio",
+     "OK": "Oklahoma",
+     "OR": "Oregon",
+     "PA": "Pennsylvania",
+     "RI": "Rhode Island",
+     "SC": "South Carolina",
+     "SD": "South Dakota",
+     "TN": "Tennessee",
+     "TX": "Texas",
+     "UT": "Utah",
+     "VT": "Vermont",
+     "VA": "Virginia",
+     "WA": "Washington",
+     "WV": "West Virginia",
+     "WI": "Wisconsin",
+     "WY": "Wyoming"
+    }
+   ],
+   [
+    "L10",
+    "Country",
+    "select the country if not in the USA",
+    "choice",
+    {
+     "USA": "United States of America",
+     "AFG": "Afghanistan",
+     "ALA": "Åland Islands",
+     "ALB": "Albania",
+     "DZA": "Algeria",
+     "ASM": "American Samoa",
+     "AND": "Andorra",
+     "AGO": "Angola",
+     "AIA": "Anguilla",
+     "ATA": "Antarctica",
+     "ATG": "Antigua and Barbuda",
+     "ARG": "Argentina",
+     "ARM": "Armenia",
+     "ABW": "Aruba",
+     "AUS": "Australia",
+     "AUT": "Austria",
+     "AZE": "Azerbaijan",
+     "BHS": "Bahamas",
+     "BHR": "Bahrain",
+     "BGD": "Bangladesh",
+     "BRB": "Barbados",
+     "BLR": "Belarus",
+     "BEL": "Belgium",
+     "BLZ": "Belize",
+     "BEN": "Benin",
+     "BMU": "Bermuda",
+     "BTN": "Bhutan",
+     "BOL": "Bolivia",
+     "BIH": "Bosnia and Herzegovina",
+     "BWA": "Botswana",
+     "BVT": "Bouvet Island",
+     "BRA": "Brazil",
+     "IOT": "British Indian Ocean Territory",
+     "VGB": "British Virgin Islands",
+     "BRN": "Brunei",
+     "BGR": "Bulgaria",
+     "BFA": "Burkina Faso",
+     "BDI": "Burundi",
+     "KHM": "Cambodia",
+     "CMR": "Cameroon",
+     "CAN": "Canada",
+     "ON": "Canada, Ontario",
+     "QC": "Canada, Quebec",
+     "NS": "Canada, Nova Scotia",
+     "NB": "Canada, New Brunswick",
+     "MB": "Canada, Manitoba",
+     "BC": "Canada, British Columbia",
+     "PE": "Canada, Prince Edward Island",
+     "SK": "Canada, Saskatchewan",
+     "AB": "Canada, Alberta",
+     "NL": "Canada, Newfoundland and Labrador",
+     "CPV": "Cape Verde",
+     "BES": "Caribbean Netherlands",
+     "CYM": "Cayman Islands",
+     "CAF": "Central African Republic",
+     "TCD": "Chad",
+     "CHL": "Chile",
+     "CHN": "China",
+     "CXR": "Christmas Island",
+     "CCK": "Cocos (Keeling) Islands",
+     "COL": "Colombia",
+     "COM": "Comoros",
+     "COK": "Cook Islands",
+     "CRI": "Costa Rica",
+     "HRV": "Croatia",
+     "CUB": "Cuba",
+     "CUW": "Curacao",
+     "CYP": "Cyprus",
+     "CZE": "Czechia",
+     "COD": "Democratic Republic of the Congo",
+     "DNK": "Denmark",
+     "DJI": "Djibouti",
+     "DMA": "Dominica",
+     "DOM": "Dominican Republic",
+     "TLS": "East Timor",
+     "ECU": "Ecuador",
+     "EGY": "Egypt",
+     "SLV": "El Salvador",
+     "GNQ": "Equatorial Guinea",
+     "ERI": "Eritrea",
+     "EST": "Estonia",
+     "SWZ": "Eswatini",
+     "ETH": "Ethiopia",
+     "FLK": "Falkland Islands",
+     "FRO": "Faroe Islands",
+     "FSM": "Federated States of Micronesia",
+     "FJI": "Fiji",
+     "FIN": "Finland",
+     "FRA": "France",
+     "GUF": "French Guiana",
+     "PYF": "French Polynesia",
+     "ATF": "French Southern and Antarctic Lands",
+     "GAB": "Gabon",
+     "GMB": "Gambia",
+     "GEO": "Georgia",
+     "DEU": "Germany",
+     "GHA": "Ghana",
+     "GIB": "Gibraltar",
+     "GRC": "Greece",
+     "GRL": "Greenland",
+     "GRD": "Grenada",
+     "GLP": "Guadeloupe",
+     "GUM": "Guam",
+     "GTM": "Guatemala",
+     "GGY": "Guernsey",
+     "GIN": "Guinea",
+     "GNB": "Guinea-Bissau",
+     "GUY": "Guyana",
+     "HTI": "Haiti",
+     "HMD": "Heard Island and McDonald Islands",
+     "HND": "Honduras",
+     "HKG": "Hong Kong",
+     "HUN": "Hungary",
+     "ISL": "Iceland",
+     "IND": "India",
+     "IDN": "Indonesia",
+     "IRN": "Iran",
+     "IRQ": "Iraq",
+     "IRL": "Ireland",
+     "IMN": "Isle of Man",
+     "ISR": "Israel",
+     "ITA": "Italy",
+     "CIV": "Ivory Coast",
+     "JAM": "Jamaica",
+     "JPN": "Japan",
+     "JEY": "Jersey",
+     "JOR": "Jordan",
+     "KAZ": "Kazakhstan",
+     "KEN": "Kenya",
+     "KIR": "Kiribati",
+     "XXK": "Kosovo",
+     "KWT": "Kuwait",
+     "KGZ": "Kyrgyzstan",
+     "LAO": "Laos",
+     "LVA": "Latvia",
+     "LBN": "Lebanon",
+     "LSO": "Lesotho",
+     "LBR": "Liberia",
+     "LBY": "Libya",
+     "LIE": "Liechtenstein",
+     "LTU": "Lithuania",
+     "LUX": "Luxembourg",
+     "MAC": "Macao",
+     "MDG": "Madagascar",
+     "MWI": "Malawi",
+     "MYS": "Malaysia",
+     "MDV": "Maldives",
+     "MLI": "Mali",
+     "MLT": "Malta",
+     "MHL": "Marshall Islands",
+     "MTQ": "Martinique",
+     "MRT": "Mauritania",
+     "MUS": "Mauritius",
+     "MYT": "Mayotte",
+     "MEX": "Mexico",
+     "MDA": "Moldova",
+     "MNG": "Mongolia",
+     "MNE": "Montenegro",
+     "MSR": "Montserrat",
+     "MAR": "Morocco",
+     "MOZ": "Mozambique",
+     "MMR": "Myanmar",
+     "NAM": "Namibia",
+     "NRU": "Nauru",
+     "NPL": "Nepal",
+     "NLD": "Netherlands",
+     "NCL": "New Caledonia",
+     "NZL": "New Zealand",
+     "NIC": "Nicaragua",
+     "NER": "Niger",
+     "NGA": "Nigeria",
+     "NIU": "Niue",
+     "NFK": "Norfolk Island",
+     "PRK": "North Korea",
+     "MKD": "North Macedonia",
+     "MNP": "Northern Mariana Islands",
+     "NOR": "Norway",
+     "OMN": "Oman",
+     "PAK": "Pakistan",
+     "PLW": "Palau",
+     "PSE": "Palestine",
+     "PAN": "Panama",
+     "PNG": "Papua New Guinea",
+     "PRY": "Paraguay",
+     "PER": "Peru",
+     "PHL": "Philippines",
+     "PCN": "Pitcairn Islands",
+     "POL": "Poland",
+     "PRT": "Portugal",
+     "MCO": "Principality of Monaco",
+     "PRI": "Puerto Rico",
+     "QAT": "Qatar",
+     "COG": "Republic of the Congo",
+     "REU": "Reunion",
+     "ROU": "Romania",
+     "RUS": "Russia",
+     "RWA": "Rwanda",
+     "BLM": "Saint Barthelemy",
+     "SHN": "Saint Helena, Ascension and Tristan da Cunha",
+     "KNA": "Saint Kitts and Nevis",
+     "LCA": "Saint Lucia",
+     "MAF": "Saint Martin",
+     "SPM": "Saint Pierre and Miquelon",
+     "VCT": "Saint Vincent and the Grenadines",
+     "WSM": "Samoa",
+     "SMR": "San Marino",
+     "STP": "Sao Tome and Principe",
+     "SAU": "Saudi Arabia",
+     "SEN": "Senegal",
+     "SRB": "Serbia",
+     "SYC": "Seychelles",
+     "SLE": "Sierra Leone",
+     "SGP": "Singapore",
+     "SXM": "Sint Maarten",
+     "SVK": "Slovakia",
+     "SVN": "Slovenia",
+     "SLB": "Solomon Islands",
+     "SOM": "Somalia",
+     "ZAF": "South Africa",
+     "SGS": "South Georgia and South Sandwich Islands",
+     "KOR": "South Korea",
+     "SSD": "South Sudan",
+     "ESP": "Spain",
+     "LKA": "Sri Lanka",
+     "SDN": "Sudan",
+     "SUR": "Suriname",
+     "SJM": "Svalbard",
+     "SWE": "Sweden",
+     "CHE": "Switzerland",
+     "SYR": "Syria",
+     "TWN": "Taiwan",
+     "TJK": "Tajikistan",
+     "TZA": "Tanzania",
+     "THA": "Thailand",
+     "TGO": "Togo",
+     "TKL": "Tokelau",
+     "TON": "Tonga",
+     "TTO": "Trinidad and Tobago",
+     "TUN": "Tunisia",
+     "TUR": "Turkey",
+     "TKM": "Turkmenistan",
+     "TCA": "Turks and Caicos Islands",
+     "TUV": "Tuvalu",
+     "UGA": "Uganda",
+     "UKR": "Ukraine",
+     "ARE": "United Arab Emirates",
+     "GBR": "United Kingdom",
+     "UMI": "United States Minor Outlying Islands",
+     "URY": "Uruguay",
+     "UZB": "Uzbekistan",
+     "VUT": "Vanuatu",
+     "VAT": "Vatican City",
+     "VEN": "Venezuela",
+     "VNM": "Vietnam",
+     "VIR": "Virgin Islands",
+     "WLF": "Wallis and Futuna",
+     "ESH": "Western Sahara",
+     "YEM": "Yemen",
+     "ZMB": "Zambia",
+     "ZWE": "Zimbabwe"
+    }
+   ],
+   [
+    "L11",
+    "Grid",
+    "Of reported location",
+    "text",
+    {}
+   ],
+   [
+    "L12",
+    "Affected Area Size",
+    "Local? Regional?",
+    "choice",
+    {
+     "Size Not Selected ": "--Please Select a Size--",
+     "L": "Local",
+     "R": "Regional",
+     "N": "National",
+     "I": "International",
+     "U": "Unknown"
+    }
+   ],
+   [
+    "L13",
+    "Narrative",
+    "describe the situation",
+    "long",
+    {}
+   ],
+   [
+    "L14",
+    "Date/Time/Msg ID",
+    "YYMMDD-HHMMz",
+    "text",
+    {}
+   ]
+  ]
+ },
+ {
+  "file": "magnet_statrep_V1.1.1.html",
+  "title": "MAGNET Status Report Form (StatRep) - v1.1.1",
+  "fields": [
+   [
+    "L01",
+    "Date/Time",
+    "YYMMDD-HHMMz",
+    "text",
+    {}
+   ],
+   [
+    "L02",
+    "Precedence",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Routine": "Routine",
+     "Priority": "Priority",
+     "Immediate": "Immediate",
+     "Flash": "Flash"
+    }
+   ],
+   [
+    "L03",
+    "Event Type",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Severe Weather": "Severe Weather",
+     "Flooding": "Flooding",
+     "Wildfire": "Wildfire",
+     "Infrastructure Failure": "Infrastructure Failure",
+     "Power Outage": "Power Outage",
+     "Communications Outage": "Communications Outage",
+     "Civil Unrest": "Civil Unrest",
+     "Medical / Public Health": "Medical / Public Health",
+     "Supply Chain Disruption/Fuel Shortage": "Supply Chain Disruption/Fuel Shortage",
+     "Other": "Other"
+    }
+   ],
+   [
+    "L04",
+    "To",
+    "Region/Callsign",
+    "choice",
+    {
+     "": "--Select--",
+     "MAGNET": "MAGNET",
+     "MR01": "MR01",
+     "MR02": "MR02",
+     "MR03": "MR03",
+     "MR04": "MR04",
+     "MR05": "MR05",
+     "MR06": "MR06",
+     "MR07": "MR07",
+     "MR08": "MR08",
+     "MR09": "MR09",
+     "MR10": "MR10",
+     "All Regions": "All Regions"
+    }
+   ],
+   [
+    "L05",
+    "From",
+    "Your Callsign",
+    "text",
+    {}
+   ],
+   [
+    "L06",
+    "Location",
+    "Grid/City",
+    "text",
+    {}
+   ],
+   [
+    "L07",
+    "Station Type",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Base / Home": "Base / Home",
+     "Mobile": "Mobile",
+     "Portable / Field": "Portable / Field"
+    }
+   ],
+   [
+    "L08",
+    "Local Status",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Green / Stable": "Green / Stable",
+     "Yellow": "Yellow / Limited Disruption",
+     "Red / Major Disruption": "Red / Major Disruption"
+    }
+   ],
+   [
+    "L09",
+    "Grid Power",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Present": "Present",
+     "Unstable / Sporadic": "Unstable / Sporadic",
+     "Outage / Lost": "Outage / Lost"
+    }
+   ],
+   [
+    "L10",
+    "Communications/Internet",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Normal": "Normal",
+     "Limited / Unreliable": "Limited / Unreliable",
+     "Down / Out": "Down / Out"
+    }
+   ],
+   [
+    "L11",
+    "Mobility / Transport",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Clear": "Clear",
+     "Restricted": "Restricted",
+     "Blocked": "Blocked"
+    }
+   ],
+   [
+    "L12",
+    "Resources / Supplies",
+    "",
+    "choice",
+    {
+     "": "--Select--",
+     "Adequate": "Adequate",
+     "Limited": "Limited",
+     "Critical": "Critical"
+    }
+   ],
+   [
+    "L13",
+    "Narrative",
+    "Short operational observations",
+    "long",
+    {}
+   ]
+  ]
+ }
+]

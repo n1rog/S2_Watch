@@ -51,6 +51,10 @@ def readable_text(message: Message) -> str:
     """The words of a message: JS8Call messages arrive as its API record (CMD, DIAL, FREQ,
     SNR, TEXT...), and the numbers confuse a small model, so only the TEXT is given."""
     text = message.raw_content.strip()
+    if text.startswith("CUSTOM_FORM,"):          # a FLMSG SitRep or other form: its subject and narrative
+        from s2_watch.flmsg_forms import form_text
+
+        return form_text(text) or text
     if text.startswith("{"):
         try:
             record = json.loads(text)

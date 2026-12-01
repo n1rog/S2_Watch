@@ -233,7 +233,12 @@ class RuleBasedNewsAnalyzer(NewsAnalyzer):
             value for key, value in message.fields.items()
             if key in {"type", "severity", "scope", "remarks", "grid", "recipient"}
         )
-        content = f"{message.raw_content} {structured}".casefold()
+        words = message.raw_content
+        if words.lstrip().startswith("CUSTOM_FORM,"):     # a FLMSG form: its subject and narrative
+            from s2_watch.flmsg_forms import form_text
+
+            words = form_text(words) or words
+        content = f"{words} {structured}".casefold()
         matches = [
             (rule, term)
             for rule in self.rules
@@ -245,7 +250,7 @@ class RuleBasedNewsAnalyzer(NewsAnalyzer):
         if matches and message.source_application == "OSINT" and not_news(message.raw_content):
             matches = []      # "…shop these Black Friday generator deals", "Blog: riding out an outage"
         if not matches:
-            return AnalysisResult(False, "routine", "low", message.raw_content, 0.1)
+            return AnalysisResult(False, "routine", "low", words, 0.1)
         rule_by_priority = {"high": 3, "medium": 2, "low": 1}
         rule, _ = max(matches, key=lambda item: rule_by_priority[item[0].urgency])
         terms = tuple(dict.fromkeys(term for _, term in matches))
@@ -263,7 +268,7 @@ class RuleBasedNewsAnalyzer(NewsAnalyzer):
             if any(matched.category == "Infrastructure" for matched, _ in matches):
                 category = "Infrastructure"
             urgency = message.fields.get("urgency") if message.fields.get("urgency") in rule_by_priority else urgency
-        summary = message.raw_content
+        summary = words
         if message.fields.get("type") == "ALERTS" and message.fields.get("severity"):
             summary = f"MagCommstat alert (severity {message.fields['severity']}): {summary}"
         elif message.fields.get("type") == "STATREP" and message.fields.get("scope"):
