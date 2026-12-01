@@ -1,11 +1,11 @@
-"""The Needs Review tab: what is waiting on the operator (s2_watch.review), with filter chips,
-and beside it the situation now and the recent notices."""
+"""The Needs Review tab: what is waiting on the operator (s2_watch.review), with filter chips
+(All, or one kind only), and beside it the situation now and the recent notices."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QListWidget, QPushButton, QSplitter, QTableWidget,
+    QAbstractItemView, QButtonGroup, QHBoxLayout, QHeaderView, QLabel, QListWidget, QPushButton, QSplitter, QTableWidget,
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -14,6 +14,8 @@ from s2_watch.ui.exercise_style import tint_row
 
 
 class ReviewView(QWidget):
+    EMPTY = ("Nothing needs you right now. New high-urgency events, AI assessments, scheduled briefings, "
+             "single-source reports, possible misses and unsent drafts appear here.")
     act = Signal(object, str)          # a ReviewItem, "primary" or "secondary"
     draft_briefing = Signal()
     count_changed = Signal(int)
@@ -26,15 +28,20 @@ class ReviewView(QWidget):
         self.situation_for = situation_for
         self.format_time = format_time
         self.items: list = []
-        self.chips: dict[str, QToolButton] = {}
+        # One chip at a time: All, or a single kind (Possible miss shows only the possible misses).
+        self.chips: dict[str | None, QToolButton] = {}
+        self.chip_group = QButtonGroup(self)
+        self.chip_group.setExclusive(True)
         chips = QHBoxLayout()
         chips.addWidget(QLabel("Show:"))
-        for kind, (label, _primary, _secondary) in KINDS.items():
+        for kind, label in ((None, "All"), *((kind, label) for kind, (label, _p, _s) in KINDS.items())):
             chip = QToolButton()
             chip.setCheckable(True)
-            chip.setChecked(True)
+            chip.setChecked(kind is None)
             chip.setProperty("label", label)
+            chip.setText(label)
             chip.toggled.connect(self._show)
+            self.chip_group.addButton(chip)
             chips.addWidget(chip)
             self.chips[kind] = chip
         chips.addStretch(1)
@@ -53,8 +60,7 @@ class ReviewView(QWidget):
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.cellDoubleClicked.connect(lambda *_: self._act("primary"))
-        self.empty = QLabel("Nothing needs you right now. New high-urgency events, AI assessments, scheduled briefings, "
-                            "single-source reports, possible misses and unsent drafts appear here.")
+        self.empty = QLabel(self.EMPTY)
         self.empty.setWordWrap(True)
         self.empty.setStyleSheet("color: gray; padding: 12px")
         self.primary = QPushButton("Open")
@@ -110,15 +116,30 @@ class ReviewView(QWidget):
         for item in self.items:
             counts[item.kind] += 1
         for kind, chip in self.chips.items():
-            chip.setText(f"{chip.property('label')} ({counts[kind]})")
+            count = len(self.items) if kind is None else counts[kind]
+            chip.setText(f"{chip.property('label')} ({count})")
         self.situation.setText(self.situation_for())
         self._show()
         self.count_changed.emit(len(self.items))
 
+    def showing(self) -> str | None:
+        """The kind the chips show, or None for All."""
+        return next((kind for kind, chip in self.chips.items() if chip.isChecked()), None)
+
+    def show_kind(self, kind: str | None) -> None:
+        self.chips[kind].setChecked(True)
+
     def shown(self) -> list:
-        return [item for item in self.items if self.chips[item.kind].isChecked()]
+        kind = self.showing()
+        return [item for item in self.items if kind is None or item.kind == kind]
 
     def _show(self, *_args) -> None:
+        kind = self.showing()
+        if kind is None or not self.items:
+            self.empty.setText(self.EMPTY)
+        else:
+            self.empty.setText(f"No {KINDS[kind][0].lower()} items waiting. Click All to see the other "
+                               f"{len(self.items)}.")
         selected = self.selected()
         self.table.setRowCount(0)
         for item in self.shown():

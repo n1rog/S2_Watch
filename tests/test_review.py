@@ -39,8 +39,15 @@ def test_assessments_briefings_and_unsent_drafts_wait_for_review(main_window) ->
     draft = next(item for item in window.review_view.items if item.kind == "draft")
     window.review_act(draft, "secondary")                # Hide
     assert ("draft", mine) not in {(item.kind, item.target) for item in window.review_view.items}
-    window.review_view.chips["assessment"].setChecked(False)          # a filter chip
-    assert {item.kind for item in window.review_view.shown()} == {"briefing"}
+    window.review_view.show_kind("assessment")                       # a filter chip: that kind only
+    assert [item.kind for item in window.review_view.shown()] == ["assessment"]
+    assert window.review_view.table.rowCount() == 1
+    assert window.review_view.chips["assessment"].text() == "AI assessment ready (1)"
+    assert window.review_view.chips[None].text() == "All (2)"
+    window.review_view.show_kind("miss")                             # none waiting: says so
+    assert window.review_view.shown() == [] and "Click All" in window.review_view.empty.text()
+    window.review_view.show_kind(None)                               # All
+    assert {item.kind for item in window.review_view.shown()} == {"assessment", "briefing"}
 
 
 def test_a_finished_assessment_is_announced(main_window) -> None:

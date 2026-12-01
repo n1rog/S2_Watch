@@ -349,7 +349,7 @@ waiting to be accepted, scheduled shift briefings, single-source radio reports u
 after 2 hours, possible misses, drafts not marked sent, and **Source moved**: a source
 database unchanged for a day while a newer copy beside it is in use (Commstat 5 in
 `~/MyApps/Commstat-5`), with **Use newer database** to switch to it. Each goes when acted on, or can
-be hidden; chips filter by kind. Beside it: open events by concern level, and the last 20
+be hidden; chips show All or one kind only. Beside it: open events by concern level, and the last 20
 status-bar notices.
 
 **Background** holds facts, then a prompt for what only the analyst knows. A follow-up
