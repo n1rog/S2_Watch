@@ -585,6 +585,13 @@ class MainWindow(QMainWindow):
         self.missed_check_action.toggled.connect(self.missed_check_changed)
         theme_menu = configuration_menu.addMenu("Theme")
         theme_menu.addActions(self.theme.actions())
+        # For radio operators: the radio tabs only (Needs Review, Radio, Map, Events, Live Monitor).
+        self.radio_layout_action = configuration_menu.addAction("Radio operator layout")
+        self.radio_layout_action.setCheckable(True)
+        self.radio_layout_action.setToolTip("Show only the tabs for radio traffic: Needs Review, Radio, Map, Events "
+                                            "and Live Monitor")
+        self.radio_layout_action.setChecked(self.store.get_setting("ui.radio_layout", "0") == "1")
+        self.radio_layout_action.toggled.connect(self.set_radio_layout)
         focus_menu = configuration_menu.addMenu("Focus Regions")
         focus_menu.setToolTipsVisible(True)
         self.no_focus_action = focus_menu.addAction("All of the U.S. (no focus)")
@@ -836,6 +843,13 @@ class MainWindow(QMainWindow):
             mode_group.addButton(button)
             switch_row.addWidget(button)
             self.news_mode_buttons[mode] = button
+        # Radio only: events and reports heard on the radio (any radio source), not news alone.
+        self.news_radio_only = QCheckBox("Radio only")
+        self.news_radio_only.setToolTip("Only events and reports a radio source sent (JS8Call, Commstat, MagCommstat, "
+                                        "VarAC, FLMSG, APRS…), not those from news and official feeds alone")
+        self.news_radio_only.setChecked(self.store.get_setting("news.radio_only", "0") == "1")
+        self.news_radio_only.toggled.connect(self.news_radio_only_changed)
+        switch_row.addWidget(self.news_radio_only)
         self.news_mode = self.store.get_setting("map.table", "events")
         if self.news_mode not in self.news_mode_buttons:
             self.news_mode = "events"
@@ -931,6 +945,7 @@ class MainWindow(QMainWindow):
                              (self.metrics_view, "Metrics")):
             widget.setObjectName(name)
         self.tabs = tabs
+        self.set_radio_layout(self.radio_layout_action.isChecked())
         # The tab open last time, by name (Needs Review first time, and after 0.57.0's new tabs).
         saved_tab = self.store.get_setting("ui.tab.name", "Needs Review")
         found = next((index for index in range(tabs.count()) if tabs.widget(index).objectName() == saved_tab), 0)
@@ -1228,10 +1243,30 @@ class MainWindow(QMainWindow):
         self.events_view.data_changed()
         self.review_data_changed()
 
+    RADIO_LAYOUT_HIDES = ("History", "Possible Misses", "Reports", "Metrics")
+
+    def set_radio_layout(self, on: bool) -> None:
+        """The radio operator layout hides the tabs about news and reporting; nothing is lost."""
+        self.store.set_setting("ui.radio_layout", "1" if on else "0")
+        if not hasattr(self, "tabs"):
+            return
+        for index in range(self.tabs.count()):
+            if self.tabs.widget(index).objectName() in self.RADIO_LAYOUT_HIDES:
+                self.tabs.setTabVisible(index, not on)
+        if on and not self.tabs.isTabVisible(self.tabs.currentIndex()):
+            self.tabs.setCurrentWidget(self.radio_view)
+
+    def news_radio_only_changed(self, on: bool) -> None:
+        self.store.set_setting("news.radio_only", "1" if on else "0")
+        self.refresh_map_events()
+        self.apply_news_rows_limit()
+
     def refresh_map_events(self) -> None:
         since = datetime.now(timezone.utc) - timedelta(hours=int(self.review_duration.currentData()))
+        radio_only = hasattr(self, "news_radio_only") and self.news_radio_only.isChecked()
         self.map_events.set_events([event for event in self.store.events_since(since) if world.event_covered(event)
                                     and not self.map_filter_hides(event.sources, event.category)
+                                    and (not radio_only or any(source != "OSINT" for source in event.sources))
                                     and (event.exercise is False or self.exercise_in_progress())],
                                    self.focus_regions, limit=self.news_rows.value())
 
@@ -1561,6 +1596,10 @@ class MainWindow(QMainWindow):
             if isinstance(message, Message) and not self.exercise_in_progress() \
                     and exercise_kind(message) == EXERCISE:
                 self.analysis.setRowHidden(row, True)       # exercise traffic, outside an exercise
+                continue
+            if isinstance(message, Message) and message.source_application == "OSINT" \
+                    and getattr(self, "news_radio_only", None) is not None and self.news_radio_only.isChecked():
+                self.analysis.setRowHidden(row, True)       # Radio only
                 continue
             if isinstance(message, Message) and self.map_filter_hides((message.source_application,),
                                                                       self.report_row_category(row)):

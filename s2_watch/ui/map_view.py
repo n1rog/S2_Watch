@@ -310,8 +310,17 @@ class MapView(QWidget):
                     "area": None if always else world.location_area(location),
                 }
             )
+        # A StatRep's worst condition rings its marker: Red, Yellow or Green.
+        from s2_watch.form_reports import conditions
+
+        colours = {colour for _label, _value, colour in conditions(message)}
+        status = next((colour for colour in ("Red", "Yellow", "Green") if colour in colours), "")
         for location in message_locations:
             location["key"] = next(self._location_keys)
+            if status:
+                location["status"] = status.lower()
+                bad = [f"{label} {colour}" for label, _value, colour in conditions(message) if colour in ("Red", "Yellow")]
+                location["label"] = f"{location['label']} — StatRep: {', '.join(bad) if bad else 'all Green'}"
         self._message_locations[id(message)] = message_locations
         self._locations.extend(message_locations)
         # At most MARKERS_PER_SOURCE from each source, the oldest going first: OSINT's hundreds
@@ -492,6 +501,9 @@ html,body,#map{{height:100%;margin:0}}
 .radar-stamp .radar-step{{margin-left:4px;font-variant-numeric:tabular-nums}}
 .region-label{{background:none;border:none}}
 .region-label span{{display:block;transform:translate(-50%,-50%);white-space:nowrap;font:bold 13px sans-serif;color:#263238;text-shadow:0 0 3px white,0 0 3px white,0 0 3px white}}
+.category-marker span.status-red{{box-shadow:0 0 0 4px #c62828,0 1px 6px #333}}
+.category-marker span.status-yellow{{box-shadow:0 0 0 4px #f9a825,0 1px 6px #333}}
+.category-marker span.status-green{{box-shadow:0 0 0 3px #2e7d32,0 1px 6px #333}}
 .category-marker span.outage{{background:#f2a900;color:#3b2a00;border-color:#5d4037}}
 .category-marker span.outage.restored{{background:#b0b0b0;color:#555;opacity:0.75}}
 .category-marker span.exercise{{border-color:{exercise};box-shadow:0 0 0 3px {exercise},0 1px 6px #333;position:relative}}
@@ -521,7 +533,8 @@ function markerIcon(p) {{
     const classes = ['outage'].concat(p.exercise ? ['exercise'] : [], p.restored ? ['restored'] : []).join(' ');
     return L.divIcon({{className:"category-marker",html:'<span class="'+classes+'" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*0.6)+'px">⚡</span>',iconSize:[size+4,size+4],iconAnchor:[size/2+2,size/2+2]}});
   }}
-  return L.divIcon({{className:"category-marker",html:'<span'+(p.exercise ? ' class="exercise"' : '')+' style="background:'+spec[1]+'">'+spec[0]+'</span>',iconSize:[26,26],iconAnchor:[13,13]}});
+  const classes = [].concat(p.exercise ? ['exercise'] : [], p.status ? ['status-' + p.status] : []).join(' ');
+  return L.divIcon({{className:"category-marker",html:'<span'+(classes ? ' class="' + classes + '"' : '')+' style="background:'+spec[1]+'">'+spec[0]+'</span>',iconSize:[26,26],iconAnchor:[13,13]}});
 }}
 const map=L.map('map').setView([39.5,-98.35],4);
 // Offline base map: bundled vector data drawn beneath the online tiles, so it shows
@@ -1189,7 +1202,9 @@ function updateOverlayLegend() {{
     }}).join('') + '</div><div class="note"><em class="stack" style="background:' + categoryIcons['Crime'][1] +
       '">3</em>Reports in one spot, in the colour of the most common category</div>' +
       '<div class="note"><em style="background:#f2a900;color:#3b2a00">⚡</em>Power outage: larger for 10,000 and ' +
-      '100,000 customers out; grey once power is back</div>');
+      '100,000 customers out; grey once power is back</div>' +
+      '<div class="note"><em style="background:#78909c;box-shadow:0 0 0 3px #c62828">·</em>StatRep: ringed by its ' +
+      'worst condition (red, yellow or green)</div>');
   }}
   if (overlayState.nws) {{
     const counts = nwsDrawn;

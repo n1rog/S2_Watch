@@ -118,3 +118,34 @@ def test_a_statrep_saved_before_conditions_gets_them_when_read_again(tmp_path) -
         "SELECT source_application, form_name, raw_content, received_at, fields_json FROM messages WHERE id = ?",
         (message_id,)).fetchone()))]
     assert saved.fields["conditions"] == '[["Power", "Red"]]' and saved.fields["sender"] == "WA0AW"
+
+
+def test_a_statrep_s_marker_is_ringed_by_its_worst_condition(main_window) -> None:
+    window = main_window()
+    statrep = Message("Commstat", "Power out", NOW, fields={
+        "type": "STATREP", "sender": "WA0AW", "grid": "EM48SM",
+        "conditions": json.dumps([["Power", "Red"], ["Comms", "Yellow"], ["Water", "Green"]])})
+    window.map_view.add_message(statrep)
+    [marker] = [location for location in window.map_view._locations if location["kind"] == "station"
+                and "WA0AW" in location["label"]]
+    assert marker["status"] == "red" and marker["label"].endswith("StatRep: Power Red, Comms Yellow")
+
+
+def test_the_radio_operator_layout_and_radio_only(main_window) -> None:
+    window = main_window()
+    names = [window.tabs.widget(index).objectName() for index in range(window.tabs.count())]
+    window.radio_layout_action.setChecked(True)
+    hidden = {names[index] for index in range(window.tabs.count()) if not window.tabs.isTabVisible(index)}
+    assert hidden == {"History", "Possible Misses", "Reports", "Metrics"}
+    assert window.store.get_setting("ui.radio_layout") == "1"
+    window.radio_layout_action.setChecked(False)
+    assert all(window.tabs.isTabVisible(index) for index in range(window.tabs.count()))
+    news = Message("OSINT", "A news story about a fire", NOW, fields={"type": "NEWS"})
+    radio = qst("Commstat", 1)
+    window.analysis.setSortingEnabled(False)
+    for message in (news, radio):
+        window.insert_analysis_row(message, AnalysisResult(True, "Crime", "high", message.raw_content, 0.8))
+    window.news_radio_only.setChecked(True)
+    shown = [window.analysis.item(row, 1).text() for row in range(window.analysis.rowCount())
+             if not window.analysis.isRowHidden(row)]
+    assert shown == ["Commstat"]
