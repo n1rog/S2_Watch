@@ -557,14 +557,21 @@ class SQLiteStore:
         self.connection.commit()
 
     def _backfill_fields(self, message_id: int, message: Message) -> None:
-        """Messages saved before 0.12.0 have no fields; add them when the source is read again."""
-        if message.fields:
-            cursor = self.connection.execute(
-                "UPDATE messages SET fields_json = ? WHERE id = ? AND fields_json = ''",
-                (json.dumps(message.fields), message_id),
-            )
-            if cursor.rowcount:
-                self.connection.commit()
+        """Fields a source gives now that the saved copy lacks (none before 0.12.0; a StatRep's
+        conditions and a FLMSG form's labelled fields before 0.66.0) are added when it is read
+        again. Fields already saved are kept."""
+        if not message.fields:
+            return
+        row = self.connection.execute("SELECT fields_json FROM messages WHERE id = ?", (message_id,)).fetchone()
+        try:
+            saved = json.loads(row[0]) if row and row[0] else {}
+        except ValueError:
+            saved = {}
+        missing = {key: value for key, value in message.fields.items() if key not in saved}
+        if missing:
+            self.connection.execute("UPDATE messages SET fields_json = ? WHERE id = ?",
+                                    (json.dumps({**saved, **missing}), message_id))
+            self.connection.commit()
 
     def report_info(self, report_id: int) -> ReportInfo:
         return self._report_info(report_id, new_report=False)
@@ -633,12 +640,27 @@ class SQLiteStore:
                  "event_id": row[7], "newsworthy": bool(row[8]), "category": row[9] or "routine",
                  "urgency": row[10] or "low", "exercise": row[11] or "", "state": row[12] or ""} for row in rows]
 
+    def report_event_id(self, report_id: int) -> int | None:
+        row = self.connection.execute("SELECT event_id FROM reports WHERE id = ?", (report_id,)).fetchone()
+        return int(row[0]) if row and row[0] is not None else None
+
     def report_copies(self, report_id: int) -> list[tuple[int, Message]]:
         """Every copy of a report that arrived, oldest first: (message id, message)."""
         rows = self.connection.execute(
             """SELECT id, source_application, form_name, raw_content, received_at, fields_json
                FROM messages WHERE report_id = ? ORDER BY received_at, id""", (report_id,)).fetchall()
         return [(int(row[0]), self._message_row(*row[1:])) for row in rows]
+
+    def find_flmsg(self, reference: str) -> tuple[int, Message] | None:
+        """The FLMSG message whose file name contains ``reference`` (a SitRep's id), latest first."""
+        reference = reference.strip()
+        if len(reference) < 6:
+            return None
+        row = self.connection.execute(
+            """SELECT id, source_application, form_name, raw_content, received_at, fields_json FROM messages
+               WHERE source_application = 'FLMSG' AND fields_json LIKE ? ORDER BY received_at DESC LIMIT 1""",
+            (f'%"filename": "%{reference}%',)).fetchone()
+        return (int(row[0]), self._message_row(*row[1:])) if row else None
 
     def station_messages(self, call: str, since: datetime, limit: int = 200) -> list[tuple[int, Message]]:
         """Radio messages a station sent since ``since``, newest first."""

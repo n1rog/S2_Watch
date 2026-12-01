@@ -51,6 +51,7 @@ class EventDetail(QWidget):
     research_packet = Signal(int)  # copy the event's research packet (event id)
     close_requested = Signal(int)
     fix_location = Signal(int)     # report id
+    open_report = Signal(int)      # report id: its message window
     reopen_requested = Signal(int)
     assessment_done = Signal(int, str, str)     # event id, assessment JSON, error (from a thread)
     assessment_changed = Signal(int)            # an assessment was accepted (event id)
@@ -268,6 +269,8 @@ class EventDetail(QWidget):
             action, _, value = url.path().partition("/")
             if action == "fix-location" and value.isdigit():
                 self.fix_location.emit(int(value))
+            elif action == "open-report" and value.isdigit():
+                self.open_report.emit(int(value))
             elif value.isdigit() and self.current is not None and self.current.event_id == int(value):
                 {"accept-assessment": self.review_proposal, "dismiss-assessment": self.dismiss_proposal,
                  "edit-assessment": self.edit_accepted, "write-assessment": self.write_assessment,
@@ -380,7 +383,8 @@ class EventDetail(QWidget):
                 place = f"{place} ({point})" if place else point
             parts.append(f"<br><span style='color:gray'>Placed: {e(place) if place else 'no location'}"
                          f"{' — ' + level if level and place else ''}</span> "
-                         f"<a href='s2watch:fix-location/{report['report_id']}'>fix location</a>")
+                         f"<a href='s2watch:fix-location/{report['report_id']}'>fix location</a>"
+                         f" · <a href='s2watch:open-report/{report['report_id']}'>whole message</a>")
             if url:
                 parts.append(f"<br><a href='{e(url)}'>{e(url)}</a>")
             files = report.get("files") or []

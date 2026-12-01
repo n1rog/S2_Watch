@@ -24,6 +24,9 @@ from s2_watch.s2_report import DEFAULT_MAGCON, briefing_report as s2_briefing_re
 from s2_watch.followup import FollowUpFacts
 from s2_watch.ui.reports_view import ReportsView
 from s2_watch.ui.review_view import ReviewView
+from s2_watch.ui.radio_view import RadioView, watch_start
+from s2_watch.radio_traffic import enrich, recipient_of, sender_of
+from s2_watch.ui.message_window import MessageWindow, flmsg_folder
 from s2_watch.review import exercise_groups, review_items
 from s2_watch.concern import concern, situation_summary
 from s2_watch import focus, world
@@ -118,6 +121,7 @@ class MainWindow(QMainWindow):
     # On-screen tables keep only the newest rows; everything stays searchable in History.
     LIVE_ROWS_LIMIT = 2000
     ANALYSIS_ROWS_LIMIT = 1000
+    LIVE_COLUMNS = ("Time", "Application", "From", "To", "Watch form", "Message")
     ANALYSIS_COLUMNS = (
         "Time", "Application", "Watch form", "Result", "Status", "Official", "Region", "Category", "Urgency",
         "Confidence", "Seen", "Summary", "Message", "File",
@@ -278,10 +282,8 @@ class MainWindow(QMainWindow):
         self.watch_forms_page.import_requested.connect(self.import_forms)
         self.watch_forms_page.export_requested.connect(self.export_forms)
         self.watch_forms_page.osint_source_toggled.connect(self.osint_source_toggled)
-        self.messages = QTableWidget(0, 4)
-        self.messages.setHorizontalHeaderLabels(
-            ("Time", "Application", "Watch form", "Message")
-        )
+        self.messages = QTableWidget(0, len(self.LIVE_COLUMNS))
+        self.messages.setHorizontalHeaderLabels(self.LIVE_COLUMNS)
         self.messages.setWordWrap(False)
         self.messages.setAlternatingRowColors(True)
         self.messages.horizontalHeader().setStretchLastSection(True)
@@ -916,7 +918,15 @@ class MainWindow(QMainWindow):
             lambda count: tabs.setTabText(tabs.indexOf(self.review_view),
                                           f"Needs Review ({count})" if count else "Needs Review"))
         tabs.insertTab(0, self.review_view, "Needs Review")
-        for widget, name in ((self.review_view, "Needs Review"), (self.events_view, "Events"),
+        # Radio: the watch period's radio traffic as an operator reads it.
+        self.radio_view = RadioView(self.store, self.format_display_time,
+                                    lambda: watch_start(int(self.review_duration.currentData())))
+        self.radio_view.open_item.connect(self.open_radio_item)
+        self.radio_view.count_changed.connect(
+            lambda count: tabs.setTabText(tabs.indexOf(self.radio_view), f"Radio ({count})" if count else "Radio"))
+        tabs.insertTab(1, self.radio_view, "Radio")
+        self.radio_view.data_changed()          # loads once the window is up
+        for widget, name in ((self.review_view, "Needs Review"), (self.radio_view, "Radio"), (self.events_view, "Events"),
                              (self.misses_view, "Possible Misses"), (self.reports_view, "Reports"),
                              (self.metrics_view, "Metrics")):
             widget.setObjectName(name)
@@ -1169,6 +1179,8 @@ class MainWindow(QMainWindow):
         self.connect_js8call()
         if hasattr(self, "misses_view"):
             self.misses_view.refresh()      # it lists the watch period's misses: refresh it now, not on the next click
+        if hasattr(self, "radio_view"):
+            self.radio_view.refresh()
 
     def map_rendering_changed(self, software: bool) -> None:
         self.store.set_setting("map.rendering", "software" if software else "hardware")
@@ -1439,6 +1451,7 @@ class MainWindow(QMainWindow):
         detail.edit_note.connect(lambda event_id: self.edit_note(self.event_report_ids(event_id)))
         detail.show_reports.connect(lambda event_id: self.show_reports(self.event_report_ids(event_id)))
         detail.research_packet.connect(self.copy_research_packet)
+        detail.open_report.connect(lambda report_id: self.open_message_window(report_id=report_id))
         detail.close_requested.connect(self.close_event)
         detail.fix_location.connect(self.fix_report_location)
         detail.reopen_requested.connect(self.reopen_event)
@@ -2005,6 +2018,8 @@ class MainWindow(QMainWindow):
         if any(processed.report for processed in batch):
             self.metrics_view.data_changed()
             self.events_data_changed()
+        if any(processed.message.source_application != "OSINT" and not processed.preloaded for processed in batch):
+            self.radio_view.data_changed()
 
     def shown_report_item(self, report_id: int) -> QTableWidgetItem | None:
         item = self._report_items.get(report_id)
@@ -2058,6 +2073,8 @@ class MainWindow(QMainWindow):
         values = (
             self.format_display_time(message.received_at),
             message.source_application,
+            sender_of(enrich(message)),
+            recipient_of(enrich(message)),
             message.form_name or "",
             self.message_text(message),
         )
@@ -2065,6 +2082,7 @@ class MainWindow(QMainWindow):
             item = SortableTableItem(value) if column == 0 else QTableWidgetItem(value)
             if column == 0:
                 item.setData(Qt.ItemDataRole.UserRole, message.received_at.isoformat())
+                item.setData(Qt.ItemDataRole.UserRole + 1, message)
             self.messages.setItem(row, column, item)
         if exercise_kind(message) == EXERCISE:
             tint_row(self.messages, row)
@@ -2073,39 +2091,45 @@ class MainWindow(QMainWindow):
         self.messages.setRowCount(0)
 
     def show_message_details(self, row: int, _column: int) -> None:
-        details = []
-        headers = (
-            "Time",
-            "Application",
-            "Watch form",
-            "Message",
-        )
-        for column, header in enumerate(headers):
-            item = self.messages.item(row, column)
-            details.append(f"<b>{header}:</b> {escape(item.text() if item else '')}")
-        QMessageBox.information(
-            self,
-            "Message details",
-            "<br>".join(details),
-        )
+        """A Live Monitor row: the message window (its form, copies and source)."""
+        first = self.messages.item(row, 0)
+        message = first.data(Qt.ItemDataRole.UserRole + 1) if first is not None else None
+        if isinstance(message, Message):
+            self.open_message_window(message=message)
 
     def show_analysis_details(self, row: int, _column: int) -> None:
-        headers = self.ANALYSIS_COLUMNS
-        details = []
-        for column, header in enumerate(headers):
-            item = self.analysis.item(row, column)
-            value = escape(item.text() if item else "")
-            if header in {"Summary", "Message"}:
-                value = f"<div style='white-space:pre-wrap'>{value}</div>"
-            details.append(
-                f"<tr><td style='padding:4px 12px 4px 0'><b>{header}</b></td>"
-                f"<td style='padding:4px 0'>{value}</td></tr>"
-            )
-        QMessageBox.information(
-            self,
-            "Newsworthiness analysis details",
-            "<table>" + "".join(details) + "</table>",
-        )
+        """A Reports-list row: the message window, with S2 Watch's judgement of it."""
+        first = self.analysis.item(row, 0)
+        message = first.data(Qt.ItemDataRole.UserRole + 1) if first is not None else None
+        report_id = first.data(self.REPORT_ROLE) if first is not None else None
+        judgement = [(header, item.text()) for column, header in enumerate(self.ANALYSIS_COLUMNS)
+                     if header in ("Result", "Status", "Official", "Region", "Category", "Urgency", "Confidence",
+                                   "Seen", "Summary")
+                     and (item := self.analysis.item(row, column)) is not None]
+        self.open_message_window(report_id=int(report_id) if report_id is not None else None,
+                                 message=message if isinstance(message, Message) else None, judgement=judgement)
+
+    def open_message_window(self, *, report_id: int | None = None, message: Message | None = None,
+                            message_id: int | None = None, judgement=None) -> None:
+        """Any message, from any tab: its form as a card, every copy, its source, its station."""
+        event_id = self.store.report_event_id(report_id) if report_id is not None else None
+        window = MessageWindow(self.store, self.format_display_time, self, report_id=report_id, message=message,
+                               message_id=message_id, event_id=event_id, flmsg_folder=flmsg_folder(self.store),
+                               my_call=self.store.get_setting("operator.callsign", ""), judgement=judgement)
+        window.open_event.connect(self.open_event)
+        window.exec()
+
+    def open_radio_item(self, item) -> None:
+        if isinstance(item, tuple) and item[0] == "station":
+            window = MessageWindow(self.store, self.format_display_time, self, message=Message("", ""),
+                                   my_call=self.store.get_setting("operator.callsign", ""))
+            window.setWindowTitle(f"Station {item[1]}")
+            window.browser.setHtml(window.station_html(item[1]))
+            window.exec()
+            return
+        copy = item.copies[0] if item.copies else None
+        self.open_message_window(report_id=item.report_id, message=item.message,
+                                 message_id=copy.message_id if copy else None)
 
     def configure_geocoder(self) -> None:
         # Geocoding runs on the polling thread, which gets the setting with its configuration.
@@ -2814,9 +2838,13 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def message_text(message: Message) -> str:
-        """The message, with the digest it came from when it is one item of a digest."""
+        """The message (a FLMSG form's subject and narrative, not its L01... lines), with the
+        digest it came from when it is one item of a digest."""
         label = digest_label(message)
-        return f"{message.raw_content}  — {label}" if label else message.raw_content
+        text = message.raw_content
+        if text.lstrip().startswith("CUSTOM_FORM,"):
+            text = " ".join(readable_text(message).split())
+        return f"{text}  — {label}" if label else text
 
     def should_alert(self, result: AnalysisResult) -> bool:
         if not result.newsworthy or not self.alerts_enabled.isChecked():

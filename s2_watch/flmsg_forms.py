@@ -66,8 +66,9 @@ _UNCHOSEN = re.compile(r"^\s*(?:--|.*\bnot selected\b|select\b)", re.IGNORECASE)
 
 def choose(form_field: FormField, value: str) -> str | None:
     """The choice ``value`` stands for: the choice itself, its code (AmRRON's ``R``), or a short
-    form older versions sent (``T`` for Trusted, ``G`` for Green, ``10`` for MR10); "" for a
-    choice left unmade; None when it fits none of the field's choices."""
+    form older versions sent (``T`` for Trusted, ``TM`` for Trusted / Medium, ``G`` for Green,
+    ``10`` for MR10); a short code it doesn't list as sent; "" for a choice left unmade; None
+    for words that are no choice at all (a field of another version)."""
     value = value.strip()
     if _UNCHOSEN.match(value):
         return ""
@@ -79,12 +80,19 @@ def choose(form_field: FormField, value: str) -> str | None:
         return None
     folded = value.casefold()
     shown_choices = [shown for shown in options.values() if shown and not _UNCHOSEN.match(shown)]
-    matches = [shown for shown in shown_choices if shown.casefold().startswith(folded)] or \
+
+    def initials(shown: str) -> str:
+        return "".join(word[0] for word in re.findall(r"[A-Za-z]+", shown)).casefold()
+
+    matches = [shown for shown in shown_choices if initials(shown) == folded and len(folded) > 1] or \
+              [shown for shown in shown_choices if shown.casefold().startswith(folded)] or \
               [shown for shown in shown_choices if folded.isdigit() and shown.casefold().endswith(folded.zfill(2))]
     if len(matches) == 1:
-        return matches[0]
+        return matches[0]                    # TM: Trusted / Medium; I: Infrastructure; 06: MR06
     firsts = {re.split(r"\s*/\s*", shown)[0] for shown in matches}
-    return firsts.pop() if len(firsts) == 1 else None   # T: Trusted (/ High, / Medium...)
+    if len(firsts) == 1:
+        return firsts.pop()                  # T: Trusted (/ High, / Medium...)
+    return value                             # a code the form doesn't list (TX for Texas): as sent
 
 
 @dataclass(frozen=True)
