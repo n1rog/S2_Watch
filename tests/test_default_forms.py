@@ -89,7 +89,7 @@ def test_records_saved_with_future_times_are_repaired(tmp_path) -> None:
 
 
 def test_all_magcommstat_messages_is_switched_on_again_once(tmp_path) -> None:
-    """Found off on an operator's station in 0.65.1, dropping QSTs: switched on once more."""
+    """Found off on an operator's station in 0.65.2, dropping QSTs: switched on once more."""
     from dataclasses import replace
 
     from s2_watch.default_forms import install_default_forms

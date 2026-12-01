@@ -24,7 +24,7 @@ CATEGORY_FORMS_VERSION = 1
 # QSTs and StatReps meant as news, in words no topic form may know (a screwworm QST was
 # dropped that way); VarAC broadcasts to ALL are the same kind of traffic (net check-ins,
 # relay requests, exercise tests), and with the form off none of them was kept.
-# MagCommstat again in 0.65.1: it was found off (14 Nov, cause unknown) and QSTs were dropped.
+# MagCommstat again in 0.65.2: it was found off (14 Nov, cause unknown) and QSTs were dropped.
 ENABLED_BY_DEFAULT = {"MagCommstat": 3, "VarAC": 2}
 ENABLED_BY_DEFAULT_VERSION = max(ENABLED_BY_DEFAULT.values())
 

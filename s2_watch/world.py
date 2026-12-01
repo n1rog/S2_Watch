@@ -251,7 +251,7 @@ def locations_covered(locations) -> bool:
 # U.S. guidance about other countries: shown whatever the coverage.
 ALWAYS_COVERED_TYPES = {"TRAVEL ADVISORY"}
 # The operator's own net and radio applications: what a station chose to send is shown whatever
-# its place (a hijacked ship off Yemen, sent as a QST, was hidden by a U.S. coverage before 0.65.1).
+# its place (a hijacked ship off Yemen, sent as a QST, was hidden by a U.S. coverage before 0.65.2).
 # Coverage limits the internet's world news; APRS-IS and JS8SuperSpotter relay the whole world's
 # stations, so they still follow it.
 NET_APPLICATIONS = {"JS8Call", "MagCommstat", "Commstat", "VarAC", "FLMSG"}

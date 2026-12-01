@@ -97,7 +97,7 @@ def test_all_varac_messages_is_switched_on_once(tmp_path: Path) -> None:
     install_default_forms(store)
     forms = {form.name: form for form in store.list_watch_forms()}
     assert forms["All VarAC messages"].enabled and forms["All MagCommstat messages"].enabled
-    # 0.61.0 created it off, and MagCommstat had been turned off: both go on (MagCommstat again in 0.65.1).
+    # 0.61.0 created it off, and MagCommstat had been turned off: both go on (MagCommstat again in 0.65.2).
     store.save_watch_form(replace(forms["All VarAC messages"], enabled=False))
     store.save_watch_form(replace(forms["All MagCommstat messages"], enabled=False))
     store.set_setting("forms.enabled_by_default_version", "1")
