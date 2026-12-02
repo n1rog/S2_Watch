@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from s2_watch.analysis.base import AnalysisResult
 from s2_watch.analysis.rules import RuleBasedNewsAnalyzer
 from s2_watch.event_time import event_time
 from s2_watch.locating import LocationResolver, message_hash
@@ -74,6 +75,23 @@ def test_correcting_a_report_moves_it_and_its_event(tmp_path: Path) -> None:
     assert (report["lat"], report["lon"], report["place_level"]) == (okc.lat, okc.lon, "city")
     assert store.place_corrections()[0][0] == "RIVER FLOODING"
     assert store.connection.execute("SELECT lat FROM events WHERE id = ?", (event_id,)).fetchone()[0] == okc.lat
+
+
+def test_a_report_s_place_fixed_for_it_alone_holds_for_every_copy(tmp_path: Path) -> None:
+    store = SQLiteStore(tmp_path / "s2.db")
+    result = AnalysisResult(True, "Infrastructure", "high", "Power out", 0.8)
+    copies = [Message(source, "K9DGY: @GHOSTNET POWER OUT ACROSS TOWN", T0,
+                      fields={"type": "MESSAGES", "sender": "K9DGY"}) for source in ("Commstat", "MagCommstat")]
+    report_id = None
+    for number, copy in enumerate(copies):
+        message_id = store.save_message(copy, f"k{number}")
+        store.save_analysis(message_id, result)
+        report_id = store.assign_report(message_id, copy, result).report_id
+    okc = LocationResolver().resolve(Message("Manual", "Oklahoma City, OK"))[0]
+    assert len(store.save_report_place_correction(report_id, okc)) == 2
+    resolver = LocationResolver()
+    resolver.set_corrections(store.place_corrections())
+    assert all(resolver.resolve(copy) == [okc] for copy in copies)     # the marker, whichever copy is read first
 
 
 def test_times_in_messages_are_read_but_forecasts_and_future_times_are_not() -> None:

@@ -1503,8 +1503,11 @@ class MainWindow(QMainWindow):
         dialog = FixLocationDialog(message, current, resolver, geocoder.geocode, self)
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.location is None:
             return
-        key = dialog.correction_key() or f"#msg:{message_hash(message)}"
-        self.store.save_place_correction(key, dialog.location)
+        phrase = dialog.correction_key()
+        if phrase:
+            self.store.save_place_correction(phrase, dialog.location)
+        elif not self.store.save_report_place_correction(report_id, dialog.location):
+            self.store.save_place_correction(f"#msg:{message_hash(message)}", dialog.location)
         self.store.correct_report_location(report_id, dialog.location)
         self.rescan_sources()        # markers move; remembered phrases apply to every message
         self.event_states_changed()

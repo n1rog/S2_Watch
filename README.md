@@ -114,7 +114,8 @@ News stories alone aren't flagged; most are one article.
 location** link: type where it really is (Town, ST · a county · coordinates · a grid
 square). Towns S2 Watch doesn't list can be looked up on OpenStreetMap, only when you
 press the button. Tick **Remember** and every message using the same words ("BIXBY")
-is placed there from then on; otherwise the correction applies to that message only.
+is placed there from then on; otherwise the correction applies to that report only, every
+copy of it (heard through Commstat and MagCommstat alike), so its marker moves too.
 
 **Time in message.** A radio report's own time ("AT 1420Z", "152330Z", "9:15 AM CDT", a
 MagCommstat or MAGNET date-time stamp) is shown beside when it was heard, and follow-up

@@ -1076,6 +1076,16 @@ class SQLiteStore:
              utc_iso(datetime.now(timezone.utc))))
         self.connection.commit()
 
+    def save_report_place_correction(self, report_id: int, location) -> list[str]:
+        """Remember where one report really is, for every copy of it that arrived (a QST heard through
+        Commstat and MagCommstat is two messages): whichever copy is read first places its marker."""
+        from s2_watch.locating import message_hash
+
+        keys = list(dict.fromkeys(f"#msg:{message_hash(message)}" for _id, message in self.report_copies(report_id)))
+        for key in keys:
+            self.save_place_correction(key, location)
+        return keys
+
     def place_corrections(self) -> list[tuple[str, object]]:
         from s2_watch.locating import ResolvedLocation
 
