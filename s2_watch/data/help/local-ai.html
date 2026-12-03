@@ -116,12 +116,19 @@ Probability: Continued 55 kt winds | MODERATE
 Gaps: No reports mention rainfall amounts or coastal effects.</pre></div>
 <h2>Possible Misses</h2>
 <p>Tick <b>Analysis Mode → Check unmatched radio traffic in the background (Ollama)</b>. The model then reads, slowly, the radio messages no
-watch form kept, skipping heartbeats, CQs, signal reports, exercise or test traffic and anything outside your
+watch form kept, and those a form kept but S2 Watch judged routine (a second look: an “All MagCommstat
+messages” form keeps everything, so its routine traffic is read too), skipping heartbeats, CQs, signal reports, exercise or test traffic and anything outside your
 <a href="help:sources">coverage</a> (a German station's APRS frost warning, with only the U.S. and North America ticked), and lists
 anything it thinks is news in the <b>Possible Misses</b> tab. It uses at most about a third of the computer's time. Possible misses
 outside the coverage hide as well, and come back if you tick their area. The tab lists the <b>watch period</b>'s possible misses:
 older ones still waiting are counted in a note above the list (“3 older possible misses wait outside the watch period”), so a
 shorter watch period doesn't look as if they were cleared.</p>
+<h3>Cyber news</h3>
+<p>A breach, intrusion, unauthorized access, ransomware or cyberattack is news (Infrastructure, medium urgency; ransomware
+may be Crime), and so is a cyber warning: a <code>QST CYBER</code>, a post-quantum or cryptography advisory, CISA, NSA,
+NCSC or FBI urging or warning (low urgency). The model reads these as usual but can't call them routine.
+<i>QST CYBER // JAPAN: JERA, largest power generator, confirmed unauthorized access</i> is news even when llama3.2 says
+otherwise. A message judged routine before a rule like this existed is judged again when it is read.</p>
 <p>Double-click a possible miss to read the whole message. For one from FLMSG it also shows its source: the station that
 <b>sent</b> it and when, the station that <b>last edited</b> it (usually its author) and when, both from the file's header in
 UTC; the form (a Blank form is free text typed into a form; a Custom form names its HTML form); and the whole file as received.

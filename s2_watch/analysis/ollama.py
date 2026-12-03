@@ -232,10 +232,19 @@ class HybridNewsAnalyzer(NewsAnalyzer):
         try:
             result = self.model.analyze(message, hint=first)
             self.last_error = None
-            return result
         except OllamaError as error:
             self.last_error = str(error)
             return first
+        if not result.newsworthy and first.newsworthy:
+            from s2_watch.analysis.rules import cyber_news
+
+            if cyber_news(readable_text(message)):
+                return first      # a breach or a cyber advisory: news, whatever the model says
+        return result
+
+    def flags(self, message: Message) -> bool:
+        """Whether the rules flag this message as news now (a rule added since it was judged)."""
+        return self.rules.analyze(message).newsworthy
 
 
 class FallbackNewsAnalyzer(NewsAnalyzer):

@@ -92,7 +92,7 @@ class Monitor:
         self.on_saved = on_saved
         # Called with every message read, matched or not (e.g. for station coverage).
         self.on_read = on_read
-        self.on_unmatched = on_unmatched   # messages no watch form kept
+        self.on_unmatched = on_unmatched   # messages no watch form kept, or judged routine
         # Exercise traffic counts as news only during an exercise (s2_watch.exercise).
         self.exercise_in_progress = exercise_in_progress
 
@@ -151,6 +151,9 @@ class Monitor:
             known = self.store.find_message_id(message_key(message), legacy_message_key(message))
             if known is not None:
                 result = self.store.saved_analysis(known, analyzer_name(self.analyzer))
+            flags = getattr(self.analyzer, "flags", None)
+            if result is not None and not result.newsworthy and flags is not None and flags(matched):
+                result = None     # judged routine before a rule that now flags it (cyber news, 0.66.2)
             if result is None:
                 result = self.analyzer.analyze(matched)
         # The analyzer's own verdict is saved (and reused); exercise and test traffic is then
@@ -177,4 +180,8 @@ class Monitor:
             self.on_saved(message_id, matched, result)
         if result is not None and self.on_analysis:
             self.on_analysis(matched, result)
+        if (result is not None and not result.newsworthy and not entry and self.on_unmatched
+                and not matched.fields.get("digest_parent")):
+            # Kept by a watch form but judged routine: the background check gives it a second look.
+            self.on_unmatched(message)
         return True

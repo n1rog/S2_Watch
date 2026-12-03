@@ -405,8 +405,13 @@ and the coverage (`s2_watch/background.py`).
 
 ## Possible misses (Ollama)
 
+Cyber news is caught by its wording: a breach, intrusion, unauthorized access, ransomware or
+cyberattack (medium urgency) and a cyber warning such as a `QST CYBER`, a post-quantum or
+cryptography advisory, or CISA/NSA urging (low). The model can't call these routine, and a
+message judged routine before such a rule existed is judged again when read.
+
 Watch forms keep only messages with news keywords. In Ollama mode, S2 Watch also reads
-the radio traffic they didn't keep — slowly, in the background, newest first, each message
+the radio traffic they didn't keep, and what they kept but judged routine (a second look) — slowly, in the background, newest first, each message
 once — and lists what the model thinks is news in the **Possible Misses** tab. It skips
 heartbeats, CQs, signal reports, messages JS8Call marks as fragments and anything outside
 the coverage (Configuration → Coverage…; the list hides those too), uses the computer

@@ -137,6 +137,33 @@ WEATHER_PATTERNS = (
 )
 
 
+# Cyber news (0.66.2): an attack or break-in is Infrastructure news, an authority's warning or
+# a cryptography advisory low-urgency news (a crime pattern may name ransomware Crime first).
+# Once matched, the model can't call it routine
+# (HybridNewsAnalyzer): llama3.2 passed over "JERA ... confirmed unauthorized access".
+CYBER_ATTACK_PATTERNS = (
+    r"\bcyber[-\s]?(?:attacks?|incidents?|intrusions?|breach(?:es)?|espionage)\b", r"\bransomware\b",
+    r"\bunauthori[sz]ed\s+access\b", r"\b(?:network|systems?|security|data)\s+(?:intrusions?|breach(?:es)?)\b",
+    r"\bhack(?:ed|ers?|ing\s+(?:campaign|group))\b", r"\b(?:ddos|denial[-\s]of[-\s]service)\b",
+    r"\bmalware\b", r"\bzero[-\s]?day\s+(?:exploits?|vulnerabilit\w+|flaws?|attacks?)\b",
+)
+CYBER_ADVISORY_PATTERNS = (
+    r"^\s*qst\s+cyber", r"\bcyber(?:security)?\s*(?:advisor(?:y|ies)|warnings?|alerts?|watch)\b",
+    r"\bpost[-\s]quantum\b", r"\bcryptograph(?:y|ic)\b(?=[^.]{0,80}\b(?:break|warn\w*|threats?|migrat\w*|vulnerab\w*))",
+    r"\b(?:cisa|nsa|ncsc|fbi)\b(?=[^.]{0,80}\b(?:urg\w*|warn\w*|advis\w*|directive)\b)",
+)
+CYBER_RULES = (
+    Rule("Infrastructure", (), "medium", CYBER_ATTACK_PATTERNS),
+    Rule("Infrastructure", (), "low", CYBER_ADVISORY_PATTERNS),
+)
+_CYBER = re.compile("|".join(CYBER_ATTACK_PATTERNS + CYBER_ADVISORY_PATTERNS), re.IGNORECASE | re.MULTILINE)
+
+
+def cyber_news(text: str) -> bool:
+    """Whether a message is cyber news by its wording (an attack, a breach, an advisory)."""
+    return bool(_CYBER.search(text))
+
+
 # Wording of the official and open feeds added in 0.29 (public alerts, space weather,
 # airports, volcanoes, cyber, borders) that the category patterns don't cover.
 FEED_RULES = (
@@ -157,6 +184,7 @@ FEED_RULES = (
     Rule("Infrastructure", (), "medium", (
         r"\bspace\s+weather\b", r"\bground\s+stop\b", r"\bairport\s+closed\b",
         r"\bknown\s+exploited\s+vulnerability\b", r"\bborder\s+crossing\s+(?:closed|temporarily\s+closed)\b")),
+    *CYBER_RULES,
     # Any other public alert an authority sent through IPAWS (road closures, local emergencies).
     Rule("Infrastructure", (), "low", (r"^public\s+alert\s+\(ipaws\)",)),
     # NASA FIRMS heat clusters: often field burns or industry, so low urgency.
@@ -227,6 +255,9 @@ class RuleBasedNewsAnalyzer(NewsAnalyzer):
         analyzer = cls(cls.DEFAULT_RULES + extra, excluded)
         analyzer._keywords = {category: list(words) for category, words in (keywords or {}).items()}
         return analyzer
+
+    def flags(self, message: Message) -> bool:
+        return self.analyze(message).newsworthy
 
     def analyze(self, message: Message) -> AnalysisResult:
         structured = " ".join(
