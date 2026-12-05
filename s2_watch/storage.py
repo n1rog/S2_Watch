@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from s2_watch.analysis.base import AnalysisResult
-from s2_watch.dedup import DUPLICATE_WINDOW, report_text, same_report
+from s2_watch.dedup import DUPLICATE_WINDOW, blank_report_key, report_text, same_report
 from s2_watch.models import Message, WatchForm
 from s2_watch.outages import POWER_MARK
 
@@ -269,6 +269,7 @@ class SQLiteStore:
         self._repair_future_times()
         self._retire_weak_outages()
         self._repair_record_texts()
+        self._repair_blank_reports()
         self.connection.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS messages_source_key ON messages(source_key)"
         )
@@ -369,6 +370,37 @@ class SQLiteStore:
         self.connection.commit()
         self.set_setting("repair.record_texts", "1")
 
+    def _repair_blank_reports(self) -> None:
+        """Once (0.66.3): reports whose words came out blank (a StatRep without remarks; a MagCommstat
+        headline in braces, "{BREAKING | U.S. F-16 SHOT DOWN | ...}", taken for a checksum) gathered
+        every other blank message as a copy. Each of their messages is given its report again, and the
+        events they formed are formed again (MonitorWorker groups reports without an event)."""
+        if self.get_setting("repair.blank_reports") == "1":
+            return
+        blank = [row[0] for row in self.connection.execute("SELECT id FROM reports WHERE report_text = ''")]
+        events = set()
+        for report_id in blank:
+            event_id = self.connection.execute("SELECT event_id FROM reports WHERE id = ?", (report_id,)).fetchone()[0]
+            if event_id is not None:
+                events.add(event_id)
+            copies = self.connection.execute(
+                """SELECT m.id, m.source_application, m.form_name, m.raw_content, m.received_at, m.fields_json,
+                          a.newsworthy, a.category, a.urgency, a.summary, a.confidence
+                   FROM messages m LEFT JOIN analysis_results a ON a.message_id = m.id
+                   WHERE m.report_id = ? ORDER BY m.received_at, m.id""", (report_id,)).fetchall()
+            self.connection.execute("UPDATE messages SET report_id = NULL WHERE report_id = ?", (report_id,))
+            self.connection.execute("DELETE FROM reports WHERE id = ?", (report_id,))
+            for message_id, *message_row, newsworthy, category, urgency, summary, confidence in copies:
+                result = None if newsworthy is None else AnalysisResult(
+                    bool(newsworthy), category, urgency, summary or "", float(confidence or 0))
+                self.assign_report(message_id, self._message_row(*message_row), result)
+        for event_id in events:
+            self.connection.execute(
+                "DELETE FROM events WHERE id = ? AND NOT EXISTS (SELECT 1 FROM reports WHERE event_id = ?)",
+                (event_id, event_id))
+        self.connection.commit()
+        self.set_setting("repair.blank_reports", "1")
+
     def _repair_future_times(self) -> None:
         """Messages, reports and events a source dated in the future (before 0.49.0 read them as
         given) are dated now; an event's own time (a march next week) is left as it is."""
@@ -459,7 +491,7 @@ class SQLiteStore:
                 if before is not None and before[1] is not None and (before[0] == "exercise") != (kind == "exercise"):
                     self.separate_exercise(int(before[1]))     # newly seen as a drill (or as real)
             return self._report_info(report_id, new_report=False)
-        text = report_text(message.raw_content)
+        text = report_text(message.raw_content) or blank_report_key(message)
         seen = message.received_at if message.received_at.tzinfo else message.received_at.replace(tzinfo=timezone.utc)
         low, high = utc_iso(seen - DUPLICATE_WINDOW), utc_iso(seen + DUPLICATE_WINDOW)
         # An exercise copy of a message is never merged with real traffic, nor real with a drill.
@@ -468,7 +500,7 @@ class SQLiteStore:
             " ORDER BY first_seen",
             (low, high, int(kind == "exercise")),
         ).fetchall()
-        match = next((rid for rid, other in candidates if other == text), None)
+        match = next((rid for rid, other in candidates if text and other == text), None)
         if match is None:
             match = next((rid for rid, other in candidates if same_report(text, other)), None)
         newsworthy = bool(result and result.newsworthy)

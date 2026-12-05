@@ -29,7 +29,7 @@ _LEADING = [
 ]
 # Trailing parts, in this order: end marker and checksum first, then sign-offs.
 _TRAILING = [
-    re.compile(r"\s*(?:♢|\{[^}]*\})\s*$"),                     # JS8 end marker, {&%} checksum
+    re.compile(r"\s*(?:♢|\{[^}\s]{0,4}\})\s*$"),              # JS8 end marker, {&%} checksum
     re.compile(rf"\s*\*DE\*\s*{_CALL}\s*$"),                   # "*DE* KF0PLE"
     re.compile(rf"\s*(?:-\s*)?\b(?:FORWARDED\s+BY|FROM)\s*:?\s*{_CALL}\s*$"),
     re.compile(r"\s*#[A-Z0-9]{4}\s*$"),                       # "#AXJ1" form checksum
@@ -37,7 +37,9 @@ _TRAILING = [
 _ANYWHERE = [
     re.compile(r"@[A-Z0-9]+"),
     re.compile(r",[A-R]{2}[0-9]{2}(?:[A-X]{2})?,\d+,[A-Z0-9]{3},[+0-9]*,"),  # CommStat CSV header
-    re.compile(r"♢|\{[^}]*\}"),
+    re.compile(r"♢|\{[^}\s]{0,4}\}"),
+    # MagCommstat's linked headlines: "{BREAKING | U.S. F-16 SHOT DOWN | ...}{https://...}{&&}"
+    re.compile(r"\{\s*(?:HTTPS?|WWW)[^}]*\}"),
 ]
 
 
@@ -86,6 +88,15 @@ def report_text(text: str) -> str:
     """The report with its radio envelope removed, upper-cased, punctuation-free."""
     core = re.sub(r"[^A-Z0-9 ]", " ", strip_envelope(text).upper())
     return " ".join(core.split())
+
+
+def blank_report_key(message) -> str:
+    """A report with no words of its own (a StatRep without remarks) is told apart by who sent it
+    and its id, so its copies fold together but two such reports never do (0.66.3)."""
+    parts = [message.fields.get(key, "") for key in ("type", "sender", "message_id", "filename")]
+    if not any(parts[1:]):
+        parts.append(message.received_at.isoformat())
+    return " ".join(["NO TEXT", *(re.sub(r"[^A-Z0-9 ]", " ", part.upper()) for part in parts if part)])
 
 
 def similarity(first: str, second: str) -> float:

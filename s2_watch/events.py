@@ -216,9 +216,38 @@ def incident_key(message) -> str:
 def key_terms(text: str) -> set[str]:
     """The distinctive words of a report, to tell different stories in one place apart:
     not common news words, state names, or the publisher after "|" in a headline."""
-    story = " ".join(part.split(" | ")[0] for part in text.splitlines())
-    return {word for word in re.findall(r"[A-Z][A-Z'-]{3,}", story.upper())
-            if word not in STOP_WORDS and word not in _state_words()}
+    story = " ".join(_headline(line) for line in text.splitlines())
+    words = {word for word in re.findall(r"[A-Z][A-Z'-]{3,}", story.upper())
+             if word not in STOP_WORDS and word not in _state_words()}
+    return words | designators(story)
+
+
+_DESIGNATOR = re.compile(r"\b([A-Z]{1,3})-?(\d{1,3}[A-Z]?)\b")
+_TAG = re.compile(r"^\W*(?:BREAKING|URGENT|UPDATE|ALERT|FLASH|DEVELOPING|JUST IN)\W*$", re.IGNORECASE)
+
+
+def designators(text: str) -> set[str]:
+    """Aircraft, missile and ship designators ("F-16", "F-15E", "MQ-9", "B-52"): a story's most
+    distinctive words. Written with a hyphen, as headlines do; "F 16" is read the same."""
+    return {f"{letters}-{number}" for letters, number in
+            (match.groups() for match in _DESIGNATOR.finditer(text.upper()))
+            if letters in _AIRFRAMES}
+
+
+# Designator prefixes: fighters, bombers, drones, transports, helicopters, missiles.
+_AIRFRAMES = {"F", "FA", "B", "MQ", "RQ", "MV", "CV", "KC", "AH", "UH", "CH", "MH", "SU", "MIG", "TU", "AN", "IL",
+              "SA", "SS", "DF", "KH", "AGM", "AIM", "SM"}
+
+
+def _headline(line: str) -> str:
+    """A line's story: "{BREAKING | U.S. F-16 SHOT DOWN | Russia ...}" without the tag, and a
+    headline without the publisher after its last "|" ("Pilot rescued | CBS News")."""
+    line = re.sub(r"\{\s*(?:https?|www)[^}]*\}|https?://\S+", " ", line, flags=re.IGNORECASE).strip(" {}")
+    parts = [part for part in re.split(r"\s+\|\s+", line) if part.strip(" {}&")]
+    parts = [part for part in parts if not _TAG.match(part)] or parts
+    if len(parts) > 1 and len(parts[-1].split()) <= 4:
+        parts = parts[:-1]                 # the publisher
+    return " ".join(parts)
 
 
 # What kind of crime a story is about, and whether it's a big one. Outlets word one incident
@@ -232,7 +261,7 @@ BIG_STORY_GAP = timedelta(hours=24)
 SMALL_TOWN = 100_000         # a town smaller than this rarely has two shootings in two days
 TOWN_LEVELS = {"city", "precise"}
 _KINDS = {
-    "shooting": re.compile(r"\bshoot(?:s|ing|ings|er|ers)?\b|\bshot\b|\bgun(?:fire|man|men|shots?)\b|\bopen(?:s|ed)? fire\b"),
+    "shooting": re.compile(r"\bshoot(?:s|ing|ings|er|ers)?\b(?!\s+down)|\bshot\b(?!\s+down)|\bgun(?:fire|man|men|shots?)\b|\bopen(?:s|ed)? fire\b"),
     "stabbing": re.compile(r"\bstab(?:s|bed|bing|bings)?\b"),
     "robbery": re.compile(r"\brobb(?:ery|eries|ed|er|ers)\b|\bhold-?up\b|\bcarjack"),
     "standoff": re.compile(r"\bstand-?off\b|\bbarricaded\b|\bhostages?\b"),
@@ -242,7 +271,7 @@ _KINDS = {
 }
 _NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
             "double": 2, "triple": 3}
-_COUNT = re.compile(r"\b(\d{1,3}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:people|persons|victims|men|"
+_COUNT = re.compile(r"(?<![-\w])(\d{1,3}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:(?:people|persons|victims|men|"
                     r"women|teens|children|kids|officers|deputies|students)\s+)?(?:were\s+|are\s+)?"
                     r"(?:shot|killed|dead|injured|wounded|hurt|hospitalized|stabbed)\b"
                     r"|\b(double|triple)\s+(?:shooting|homicide|stabbing|murder)\b")
@@ -421,7 +450,11 @@ def belongs(candidate: EventCandidate, category: str, hazards: set[str], place: 
         # the reports must also tell the same story.
         terms = terms or set()
         common = candidate.terms & terms
-        if len(common) < 2 or len(common) < 0.4 * min(len(candidate.terms), len(terms)):
+        # One aircraft type in both and another word in common: "F-16 ... goes down near Strait of
+        # Hormuz" and "U.S. F-16 SHOT DOWN NEAR IRAN" are one story however long the first is.
+        named = any(designators(term) == {term} for term in common)
+        if not (named and len(common) >= 2) and (
+                len(common) < 2 or len(common) < 0.4 * min(len(candidate.terms), len(terms))):
             return same_incident(candidate, place, seen, marks or set(), terms)
     if candidate.place.has_point and place.has_point:
         radius = max((RADIUS_KM.get(family, DEFAULT_RADIUS_KM) for family in shared or hazards or candidate.hazards),

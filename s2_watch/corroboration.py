@@ -144,8 +144,13 @@ def official_items(messages, resolver=None) -> list[OfficialItem]:
     return items
 
 
+# Figures of speech that name no weather or fire: "the Cold War", "opened fire", "ceasefire".
+_FIGURATIVE = re.compile(r"\bcold[-\s]+(?:war|case|cases|blood(?:ed)?|feet|shoulder|turkey)\b|"
+                         r"\b(?:open(?:s|ed|ing)?|under|return(?:s|ed|ing)?|friendly|cease|exchange[sd]?\s+of)[-\s]*fire\b")
+
+
 def hazards(text: str) -> set[str]:
-    lowered = text.lower()
+    lowered = _FIGURATIVE.sub(" ", text.lower())
     return {family for family, pattern in _HAZARD_PATTERNS.items() if pattern.search(lowered)}
 
 

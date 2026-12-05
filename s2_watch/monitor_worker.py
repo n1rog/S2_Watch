@@ -113,6 +113,15 @@ class MonitorWorker(QObject):
             self.store.make_routine(lambda message: not_news(message.raw_content))
             self.store.ungroup(since, lambda _incident, text: power_outage(text))
             self.store.set_setting("migrations.power_outages", "1")
+        # Once: one aircraft's loss told twice ("F-16 ... goes down near Strait of Hormuz", "U.S. F-16 SHOT
+        # DOWN NEAR IRAN") formed two events, "Cold War" made a story winter weather, and "F-16 shot down"
+        # was a shooting of 16 (before 0.66.3). Such events are formed again.
+        if self.store.get_setting("migrations.designators") != "1":
+            import re
+
+            named = re.compile(r"\b(?:F|FA|B|MQ|RQ|AH|UH|CH|MH|KC|SU|MIG)\s?\d{1,3}[A-Z]?\b|\bCOLD WAR\b|\bSHOT DOWN\b")
+            self.store.ungroup(since, lambda _incident, text: bool(named.search(text)))
+            self.store.set_setting("migrations.designators", "1")
         for report_id, message, category, summary in self.store.reports_needing_events(since):
             locations = self.resolver.resolve(message)
             text = f"{readable_text(message)} {summary}"
