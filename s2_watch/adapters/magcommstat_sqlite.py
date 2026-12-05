@@ -45,7 +45,10 @@ class MagCommstatSQLiteAdapter(ApplicationAdapter):
                     # The StatRep's conditions, if this MagCommstat has them.
                     extra = ", map, powr, h2o, med, comm, trvl, inet, fuel, food, crime, civil, pol" \
                         if table == "statrep" else ""
-                    for chosen in dict.fromkeys((columns + extra, columns)):
+                    # How each came (rig, backbone id, frequency), when this MagCommstat keeps them.
+                    delivery = ", global_id, freq" + ("" if table == "messages" else ", rig_name")
+                    for chosen in dict.fromkeys((columns + delivery + extra, columns + delivery, columns + extra,
+                                                 columns)):
                         try:
                             table_rows = connection.execute(
                                 f"SELECT {chosen} FROM {table} WHERE id > ? ORDER BY id",
@@ -82,6 +85,8 @@ class MagCommstatSQLiteAdapter(ApplicationAdapter):
                 fields.update({"alert_id": row["alert_id"] or "", "severity": str(row["color"] or "")})
             else:
                 raw_content = row["remarks"] or ""
+                if "rig_name" in row.keys() and row["rig_name"]:
+                    fields["rig"] = row["rig_name"]
                 fields.update({"grid": row["grid"] or "", "scope": row["scope"] or "", "message_id": row["msg_id"] or ""})
                 if "powr" in row.keys():
                     from s2_watch.form_reports import commstat_conditions
@@ -90,6 +95,15 @@ class MagCommstatSQLiteAdapter(ApplicationAdapter):
                                                                        "inet", "fuel", "food", "crime", "civil", "pol"))
                     if codes:
                         fields["conditions"] = codes
+            keys = row.keys()
+            if "global_id" in keys or "rig_name" in keys:
+                from s2_watch.delivery import magcommstat_path
+
+                path = magcommstat_path(row["rig_name"] if "rig_name" in keys else "",
+                                        row["global_id"] if "global_id" in keys else 0,
+                                        row["freq"] if "freq" in keys else 0)
+                if path:
+                    fields["path"] = path
             messages.append(
                 Message(
                     source_application=self.application_name,

@@ -66,6 +66,20 @@ class RadioItem:
         return tuple(dict.fromkeys(copy.source for copy in self.copies)) or (self.message.source_application,)
 
     @property
+    def routes(self) -> tuple[str, ...]:
+        """Each copy's application and how it came: "Commstat (server)", "MagCommstat (IC-705)"."""
+        from s2_watch.delivery import label
+
+        return tuple(dict.fromkeys(label(copy.message) for copy in self.copies)) or (label(self.message),)
+
+    @property
+    def heard_on_air(self) -> bool:
+        """Whether this station's own rig heard a copy (not only a network's server)."""
+        from s2_watch.delivery import on_air
+
+        return any(on_air(copy.message) for copy in self.copies) or (not self.copies and on_air(self.message))
+
+    @property
     def kind(self) -> str:
         return kind_of(self.message)
 

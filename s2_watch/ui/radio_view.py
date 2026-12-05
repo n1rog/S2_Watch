@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+from s2_watch.delivery import describe, label
 from s2_watch.form_reports import conditions
 from s2_watch.radio_traffic import (FILTERS, KINDS, default_nets, details_of, group, matches, station_board,
                                     where_of)
@@ -68,6 +69,12 @@ class RadioView(QWidget):
         self.nets.editingFinished.connect(self._nets_changed)
         chips.addWidget(self.nets)
         chips.addStretch(1)
+        self.on_air = QCheckBox("Heard on air")
+        self.on_air.setToolTip("Only what your own rig heard, not what a network's server (Commstat's server, "
+                               "the MAGNET backbone) passed on")
+        self.on_air.setChecked(store.get_setting("radio.on_air", "0") == "1")
+        self.on_air.toggled.connect(self._on_air_toggled)
+        chips.addWidget(self.on_air)
         self.large = QCheckBox("Larger text")
         self.large.setChecked(store.get_setting("radio.large_text", "0") == "1")
         self.large.toggled.connect(self._large_toggled)
@@ -128,10 +135,11 @@ class RadioView(QWidget):
 
     def shown(self) -> list:
         chosen, station = self.chosen(), self.station.text().strip()
+        items = [item for item in self.items if item.heard_on_air] if self.on_air.isChecked() else self.items
         if chosen == "stations":
-            board = station_board(self.items)
+            board = station_board(items)
             return [item for item in board if matches(item, "all", station=station)] if station else board
-        return [item for item in self.items if matches(item, chosen, self.my_call(), self.my_nets(), station)]
+        return [item for item in items if matches(item, chosen, self.my_call(), self.my_nets(), station)]
 
     # -- showing -------------------------------------------------------------------------
 
@@ -142,6 +150,10 @@ class RadioView(QWidget):
 
     def _nets_changed(self) -> None:
         self.store.set_setting("radio.nets", self.nets.text().strip())
+        self._show()
+
+    def _on_air_toggled(self, on: bool) -> None:
+        self.store.set_setting("radio.on_air", "1" if on else "0")
         self._show()
 
     def _large_toggled(self, on: bool) -> None:
@@ -176,13 +188,15 @@ class RadioView(QWidget):
             kind = f"Item {number.split()[0]}" if number else KINDS.get(item.kind, "")
         else:
             kind = KINDS.get(item.kind, item.kind.title())
-        via = ", ".join(item.sources) + (f" ({len(item.copies)})" if len(item.copies) > 1 else "")
+        via = ", ".join(item.routes) + (f" · {len(item.copies)} copies" if len(item.copies) > 1 else "")
         values = (self.format_time(item.when), item.sender, item.recipient, kind, where_of(message),
                   details_of(item), "" if child else via, " ".join(item.text.split())[:400])
         row = QTreeWidgetItem([str(value) for value in values])
         row.setData(0, ITEM_ROLE, item)
         row.setToolTip(7, item.text[:1500])
         row.setToolTip(5, details_of(item))
+        row.setToolTip(6, "\n".join(f"{self.format_time(copy.received_at)}  {route_line(copy.message)}"
+                                     for copy in item.copies))
         if item.urgency == "high" and item.newsworthy:
             bold = QFont(self.tree.font())
             bold.setBold(True)
@@ -203,7 +217,7 @@ class RadioView(QWidget):
         known = [colour for _label, _value, colour in found if colour != "Unknown"]
         summary = ", ".join(bad) if bad else ("All Green" if known else "not given")
         values = (item.sender, self.format_time(item.when), where_of(item.message), summary,
-                  ", ".join(item.sources), " ".join(item.text.split())[:300])
+                  ", ".join(item.routes), " ".join(item.text.split())[:300])
         row = QTreeWidgetItem([str(value) for value in values])
         row.setData(0, ITEM_ROLE, item)
         worst = "Red" if any("Red" in part for part in bad) else "Yellow" if bad else ""
@@ -241,6 +255,12 @@ class RadioView(QWidget):
             menu.addAction(f"About station {call}…").triggered.connect(
                 lambda _checked=False, call=call: self.open_item.emit(("station", call)))
         menu.exec(self.tree.viewport().mapToGlobal(point))
+
+
+def route_line(message) -> str:
+    """"MagCommstat (IC-705): heard on the air by your station (IC-705)"."""
+    how = describe(message)
+    return f"{label(message)}: {how}" if how else label(message)
 
 
 def watch_start(hours: int, now: datetime | None = None) -> datetime:

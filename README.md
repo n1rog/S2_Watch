@@ -384,6 +384,13 @@ On the map a StatRep's marker is ringed by its worst condition. **Radio only** u
 map lists only events and reports with a radio source. **Configuration → Radio operator
 layout** hides History, Possible Misses, Reports and Metrics. Live Monitor shows From and To.
 
+**Heard on air or from a server.** Commstat (its `source` column) and MagCommstat (its
+`rig_name`: the JS8Call rig, or `BACKBONE`) record how each message reached your station.
+The Radio tab's Via column shows it (*Commstat (server), MagCommstat (IC-705) · 2 copies*),
+**Heard on air** lists only what your own rig heard, and an event's report says *heard on air*
+or *not heard on air (network only)*. JS8Call, JS8SuperSpotter and VarAC are always on the
+air, APRS comes from APRS-IS; OSINT feeds are never labelled (`s2_watch/delivery.py`).
+
 ## Needs Review
 
 The first tab lists everything waiting on the operator, newest first, with a count on the

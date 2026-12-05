@@ -202,10 +202,12 @@ class MessageWindow(QDialog):
             ident = ", ".join(f"{name} {fields[key]}" for key, name in (
                 ("message_id", "id"), ("alert_id", "alert"), ("global_id", "GID"), ("filename", "file"))
                 if fields.get(key))
-            via = ", ".join(part for part in (fields.get("type", ""), fields.get("rig", ""), fields.get("band", ""))
+            from s2_watch.delivery import describe, label
+
+            via = ", ".join(part for part in (fields.get("type", ""), describe(copy), fields.get("band", ""))
                             if part)
             rows.append(f"<tr><td style='padding:1px 10px 1px 0'>{e(self.format_time(copy.received_at))}</td>"
-                        f"<td style='padding:1px 10px 1px 0'><b>{e(copy.source_application)}</b></td>"
+                        f"<td style='padding:1px 10px 1px 0'><b>{e(label(copy))}</b></td>"
                         f"<td style='padding:1px 10px 1px 0'>{e(via)}</td><td>{e(ident)}</td></tr>")
         heading = "Copy received" if len(rows) == 1 else f"{len(rows)} copies received (one report)"
         return f"<h3>{heading}</h3><table>{''.join(rows)}</table>"

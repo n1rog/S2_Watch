@@ -39,9 +39,10 @@ class CommstatSQLiteAdapter(ApplicationAdapter):
                 }
                 for table, columns in queries.items():
                     found = []
-                    for chosen in (full.get(table), columns):     # an older Commstat lacks the conditions
-                        if not chosen:
-                            continue
+                    # How each came ("source"), and a StatRep's conditions; an older Commstat lacks them.
+                    options = [option for option in (full.get(table), columns) if option]
+                    options = [f"{option}, source" for option in options] + options
+                    for chosen in options:
                         try:
                             found = connection.execute(
                                 f"SELECT {chosen} FROM {table} WHERE id > ? ORDER BY id",
@@ -67,6 +68,14 @@ class CommstatSQLiteAdapter(ApplicationAdapter):
                 "sender": row["from_callsign"] or "",
                 "recipient": row["target"] or "",
             }
+            if "source" in row.keys():
+                from s2_watch.delivery import commstat_path
+
+                path = commstat_path(row["source"])
+                if path:
+                    fields["path"] = path
+                if str(row["source"]) == "3":
+                    fields["server_only"] = "1"
             if table == "messages":
                 content = row["message"] or ""
                 fields["message_id"] = row["msg_id"] or ""

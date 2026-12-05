@@ -1779,20 +1779,32 @@ class SQLiteStore:
             except ValueError:
                 report["fields"] = {}
             report["files"] = []
+            report["routes"] = []          # each copy's application and how it came, first one first
+            report["on_air"] = False       # whether this station's rig heard a copy
             reports.append(report)
-        # The files the copies came in (FLMSG messages), first one first.
+        # The files the copies came in (FLMSG messages) and how each copy came, first one first.
+        from s2_watch.delivery import label, on_air
+
         by_id = {report["report_id"]: report for report in reports}
         if by_id:
             rows = self.connection.execute(
-                f"""SELECT report_id, fields_json FROM messages WHERE report_id IN ({",".join("?" * len(by_id))})
-                    AND fields_json LIKE '%"filename"%' ORDER BY id""", list(by_id)).fetchall()
-            for report_id, fields_json in rows:
+                f"""SELECT report_id, source_application, fields_json FROM messages
+                    WHERE report_id IN ({",".join("?" * len(by_id))}) ORDER BY received_at, id""",
+                list(by_id)).fetchall()
+            for report_id, application, fields_json in rows:
                 try:
-                    name = json.loads(fields_json or "{}").get("filename") or ""
+                    fields = json.loads(fields_json or "{}")
                 except ValueError:
-                    continue
-                if name and name not in by_id[report_id]["files"]:
-                    by_id[report_id]["files"].append(name)
+                    fields = {}
+                report = by_id[report_id]
+                copy = Message(application, "", fields={str(k): str(v) for k, v in fields.items()})
+                route = label(copy)
+                if route not in report["routes"]:
+                    report["routes"].append(route)
+                report["on_air"] = report["on_air"] or on_air(copy)
+                name = fields.get("filename") or ""
+                if name and name not in report["files"]:
+                    report["files"].append(name)
         return reports
 
     def report_times(self, report_id: int) -> tuple[datetime | None, datetime | None]:

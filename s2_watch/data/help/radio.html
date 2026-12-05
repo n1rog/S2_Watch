@@ -3,8 +3,8 @@
 which application, and what the sender's own form says. Double-click anything to read it whole.</p>
 
 <h2>The Radio tab</h2>
-<p>One row per report, however many copies arrived: a QST heard through Commstat and MagCommstat is one row whose
-<b>Via</b> column reads <i>Commstat, MagCommstat (2)</i>. News and official feeds aren't listed here (they are on the Map
+<p>One row per report, however many copies arrived: a QST that came through Commstat's server and that your IC-705
+heard is one row whose <b>Via</b> column reads <i>Commstat (server), MagCommstat (IC-705) · 2 copies</i>. News and official feeds aren't listed here (they are on the Map
 and Events tabs).</p>
 <table>
 <tr><th>Column</th><th>What it shows</th></tr>
@@ -15,9 +15,29 @@ and Events tabs).</p>
 <tr><td>Where</td><td>The state and grid square the message itself gives</td></tr>
 <tr><td>Details</td><td>The sender's own judgement: a SitRep's <i>Priority · New · Infrastructure · Trusted / Medium</i>, a
 StatRep's conditions (<i>Power Red, Comms Yellow</i> or <i>All Green</i>), an alert's severity, a digest's items</td></tr>
-<tr><td>Via</td><td>Each application a copy came through, and how many copies</td></tr>
+<tr><td>Via</td><td>Each application a copy came through and how it came (below), and how many copies; hover for
+each copy's time</td></tr>
 <tr><td>Message</td><td>The words: for a FLMSG form, its subject and narrative, not its <code>L01,…</code> lines</td></tr>
 </table>
+<h3>Heard on air, or from a server</h3>
+<p>Commstat and MagCommstat receive messages both ways: on the air through JS8Call, and from their network's server.
+Each says which with every message, and S2 Watch shows it:</p>
+<table>
+<tr><th>Via</th><th>Means</th></tr>
+<tr><td><i>MagCommstat (IC-705)</i>, <i>Commstat (on air)</i></td><td>Your own rig heard it (MagCommstat names the rig)</td></tr>
+<tr><td><i>Commstat (server)</i></td><td>From the Commstat server. The sender may also have transmitted it, or sent it to the
+server only (the message window says which)</td></tr>
+<tr><td><i>MagCommstat (backbone)</i></td><td>From the MAGNET backbone</td></tr>
+<tr><td><i>JS8Call</i>, <i>JS8SuperSpotter</i>, <i>VarAC</i></td><td>Always heard on the air</td></tr>
+<tr><td><i>APRS</i></td><td>From APRS-IS, on the internet</td></tr>
+<tr><td>The application alone</td><td>Not known: FLMSG files, MagCommstat alerts, and copies the applications saved before
+they recorded it</td></tr>
+</table>
+<p>A frequency doesn't prove a copy was heard: a server copy carries the frequency its sender used. Tick <b>Heard on
+air</b> to list only what your rig heard, as you would if the internet went down. In an event's panel a report says
+<i>heard on air</i>, or <i>not heard on air (network only)</i> when it came only from a server. A report is still a
+station's report however it came, so <b>Radio only</b>, confirmation and the radio lead time treat both alike; the
+online news and official feeds (OSINT) are never labelled.</p>
 <p>High-urgency news is in bold; exercise traffic is tinted purple. Drag a column's edge to resize it; <b>Larger text</b>
 makes the list easier to read across a room.</p>
 

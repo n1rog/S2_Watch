@@ -362,12 +362,19 @@ class EventDetail(QWidget):
                 track += f" · time in message <b>{e(self.format_time(stated))}</b>"
             drill = {"exercise": f" · <span style='background:{EXERCISE_COLOUR};color:white'>&nbsp;<b>EXERCISE</b>&nbsp;</span>",
                      "test": " · <b>TEST</b>"}.get(report.get("exercise") or "", "")
-            copies = f" · {report['copies']} copies via {report['sources']}" if report.get("copies", 1) > 1 else ""
+            routes = ", ".join(report.get("routes") or []) or report.get("sources", "")
+            copies = f" · {report['copies']} copies via {routes}" if report.get("copies", 1) > 1 else ""
+            first_route = (report.get("routes") or [report["source"]])[0]
+            networked = any(route.endswith(("(server)", "(backbone)")) for route in report.get("routes") or [])
+            if report.get("on_air"):
+                copies += " · heard on air"
+            elif networked:
+                copies += " · not heard on air (network only)"
             label = STATUS_LABELS.get(report["status"], "")
             headline = useful_headline(report.get("summary") or "", body)
             url = (report.get("fields") or {}).get("url", "")
             parts = [f"<p style='margin-top:8px'><b>[{numbers[id(report)]}] {e(self.format_time(report['first_seen']))}</b> — "
-                     f"{e(report['source'])}{e(sender)} · {e(report['urgency'])}{e(copies)}"
+                     f"{e(first_route)}{e(sender)} · {e(report['urgency'])}{e(copies)}"
                      + (f" · <i>{e(label)}</i>" if label else "") + track + drill]
             if headline:
                 parts.append(f"<br><b>{e(headline)}</b>")

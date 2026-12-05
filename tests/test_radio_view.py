@@ -40,7 +40,7 @@ def test_the_radio_tab_lists_each_report_once_with_its_sources_and_filters(main_
     view.refresh()
     assert view.tree.topLevelItemCount() == 2                     # the QST once, the StatRep; no OSINT
     rows = {view.tree.topLevelItem(row).text(3): view.tree.topLevelItem(row) for row in range(2)}
-    assert rows["QST"].text(6) == "Commstat, MagCommstat (2)" and rows["QST"].text(1) == "K9DGY"
+    assert rows["QST"].text(6) == "Commstat, MagCommstat · 2 copies" and rows["QST"].text(1) == "K9DGY"
     assert rows["StatRep"].text(5) == "Power Red"
     view.chips["qst"].setChecked(True)
     assert view.tree.topLevelItemCount() == 1 and view.tree.topLevelItem(0).text(3) == "QST"
@@ -149,3 +149,25 @@ def test_the_radio_operator_layout_and_radio_only(main_window) -> None:
     shown = [window.analysis.item(row, 1).text() for row in range(window.analysis.rowCount())
              if not window.analysis.isRowHidden(row)]
     assert shown == ["Commstat"]
+
+
+def test_each_copy_says_whether_it_was_heard_on_air_or_came_from_a_server(main_window) -> None:
+    window = main_window()
+    store = window.store
+    result = AnalysisResult(True, "Crime", "high", "QST hijacked cargo ship", 0.8)
+    server = qst("Commstat", 30)
+    server.fields.update({"path": "server"})
+    heard = qst("MagCommstat", 29)
+    heard.fields.update({"rig": "IC-705", "path": "air"})
+    save(store, server, "c1", result)
+    save(store, heard, "m1", result)
+    only_server = Message("Commstat", "QST net tonight on 7.107", NOW - timedelta(minutes=5),
+                          fields={"type": "MESSAGES", "sender": "K9DGY", "recipient": "@GHOSTNET", "path": "server"})
+    save(store, only_server, "c2", AnalysisResult(True, "Politics", "low", "net", 0.6))
+    view = window.radio_view
+    view.refresh()
+    vias = sorted(view.tree.topLevelItem(row).text(6) for row in range(view.tree.topLevelItemCount()))
+    assert vias == ["Commstat (server)", "Commstat (server), MagCommstat (IC-705) · 2 copies"]
+    view.on_air.setChecked(True)
+    assert view.tree.topLevelItemCount() == 1 and "IC-705" in view.tree.topLevelItem(0).text(6)
+    view.on_air.setChecked(False)
