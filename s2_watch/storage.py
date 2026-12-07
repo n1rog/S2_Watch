@@ -1360,6 +1360,49 @@ class SQLiteStore:
             "UPDATE events SET closed_at = '', close_reason = '', closed_by = '' WHERE id = ?", (event_id,))
         self.connection.commit()
 
+    def _message_from_row(self, application, raw, received, fields_json) -> Message:
+        try:
+            fields = json.loads(fields_json) if fields_json else {}
+        except ValueError:
+            fields = {}
+        when = datetime.fromisoformat(received)
+        return Message(application, raw, received_at=when if when.tzinfo else when.replace(tzinfo=timezone.utc),
+                       fields={str(k): str(v) for k, v in fields.items()})
+
+    def messages_containing(self, application: str, words: str) -> list[Message]:
+        """Every saved message of an application whose text contains ``words``, oldest first."""
+        rows = self.connection.execute(
+            """SELECT source_application, raw_content, received_at, fields_json FROM messages
+               WHERE source_application = ? AND instr(raw_content, ?) > 0 ORDER BY id""",
+            (application, words)).fetchall()
+        return [self._message_from_row(*row) for row in rows]
+
+    def restate_analyses(self, since: datetime, pick, analyse) -> set[str]:
+        """Once, after a change in how some messages are read: the saved analysis of each message
+        since ``since`` that ``pick(message)`` chooses is replaced by ``analyse(message)`` (under
+        its analyzer's name, so it is reused), and its report takes the new verdict. The texts of
+        the reports changed (to group them again with ``ungroup``)."""
+        rows = self.connection.execute(
+            """SELECT m.id, m.report_id, a.analyzer, m.source_application, m.raw_content, m.received_at, m.fields_json
+               FROM messages m JOIN analysis_results a ON a.message_id = m.id
+               WHERE m.received_at >= ? AND a.analyzer NOT IN ('operator', 'ollama-find')""",
+            (utc_iso(since),)).fetchall()
+        texts: set[str] = set()
+        for message_id, report_id, analyzer, *row in rows:
+            message = self._message_from_row(*row)
+            if not pick(message):
+                continue
+            result = analyse(message)
+            self.save_analysis(message_id, result, analyzer)
+            if report_id is not None:
+                self.connection.execute("UPDATE reports SET newsworthy = ?, category = ?, urgency = ? WHERE id = ?",
+                                        (int(result.newsworthy), result.category, result.urgency, report_id))
+                text = self.connection.execute("SELECT report_text FROM reports WHERE id = ?", (report_id,)).fetchone()
+                if text and text[0]:
+                    texts.add(text[0])
+        self.connection.commit()
+        return texts
+
     def reports_needing_events(self, since: datetime) -> list[tuple[int, Message, str, str]]:
         """Newsworthy reports since ``since`` not yet in an event: (id, first copy, category, summary)."""
         rows = self.connection.execute(

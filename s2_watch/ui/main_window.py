@@ -153,6 +153,9 @@ class MainWindow(QMainWindow):
         self.resize(800, 500)
         self.database_path = database_path
         self.store = SQLiteStore(database_path)
+        from s2_watch.nws_relay import learn_from
+
+        learn_from(self.store)      # the states each station's relayed NWS alerts name (map places)
         self.notices: list[tuple[datetime, str]] = []      # newest first (notify)
         # MARS regions the operator focuses on; empty = the whole U.S. is treated the same.
         self.focus_regions: set[int] = {

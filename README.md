@@ -957,6 +957,13 @@ fields): stations heard sending bulletins are added to the server filter (b/CALL
 position beacons arrive too, and a bulletin waits up to 10 minutes for one. A place the
 bulletin names is mapped first; the station's position only when it names none.
 
+NWS alerts relayed one county a line (`Flash Flood Warning:Coffee till 2026-12-06T1830`,
+as KM4ACK sends them) are read by that line, not the local AI model: placed in the county,
+titled by its hazard there ("Flooding in Coffee County, TN"), and grouped into one event
+per county and hazard (a new episode after 12 hours without one). A county named without
+its state takes the state the same station's other alerts name. Such an alert never joins
+an event of other reports nearby. Alerts saved before 0.66.5 are read and grouped again once.
+
 The **Official** column in Newsworthiness marks a radio report that an official source
 confirms: same kind of hazard, same place, around the same time. Sources and rules:
 an active NWS alert covering the report's location (inside its outline or one of its

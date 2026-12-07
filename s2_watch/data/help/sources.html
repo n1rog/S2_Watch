@@ -42,6 +42,12 @@ position is used only when it names none, since it shows where the sender is, no
 <div class="example"><p><b>Example.</b></p>
 <pre>W5ABC-10: BLN1: Net tonight 1900 [W5ABC-10 position: lat 36.1540, lon -95.9928]     → map: Station W5ABC-10 (Tulsa)
 W5ABC-10: BLN2: Flooding in Joplin, MO [W5ABC-10 position: lat 36.1540, lon -95.9928] → map: Joplin, MO</pre></div>
+<p><b>Relayed weather alerts.</b> Some stations (KM4ACK, for one) relay National Weather Service alerts one county a line:
+<code>Flash Flood Warning:Coffee till 2026-12-06T1830</code>. S2 Watch reads that line itself, rather than leaving its title to the
+local AI model: the report is placed in the county and titled by its hazard there, <i>Flooding in Coffee County, TN</i>
+(likewise <i>Tornado threat</i>, <i>Dense fog</i>, <i>Winter weather</i> and so on). When the line leaves out the state, the
+state the same station's other alerts name is used ("Coffee" is a county in Tennessee, Alabama and Georgia; KM4ACK's
+alerts name Tennessee). Each county's alerts of one hazard are one event, however often the end time is updated (see Events).</p>
 
 <h2>Official and open sources (OSINT)</h2>
 <p>NWS alerts, storm reports and river gauges; the National Hurricane Center; USGS earthquakes and volcanoes;

@@ -229,6 +229,10 @@ class HybridNewsAnalyzer(NewsAnalyzer):
         # and the model adds little to them. The model reads the radio messages.
         if message.source_application == "OSINT":
             return first
+        from s2_watch.nws_relay import relay
+
+        if relay(message) is not None:
+            return first      # a relayed NWS alert ("Flood Watch:Bedford,TN till ...") says it all
         try:
             result = self.model.analyze(message, hint=first)
             self.last_error = None

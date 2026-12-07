@@ -33,6 +33,12 @@ through delays after nationwide ground stop", "Toronto Pearson flights resume af
 airport is that airport's own event, from the FAA's airport status, and its ground stops more than 12 hours apart are
 separate episodes: EWR's staffing stops on 23 Oct and 13 Nov are two events. Events formed the old way are regrouped once,
 when you update.</p>
+<p><b>Relayed weather alerts.</b> An NWS alert relayed over APRS for one county (<code>Flood Watch:Bedford,TN till …</code>,
+<code>Flash Flood Warning:Bedford till …</code>) joins only the same county's alerts of the same hazard: <i>Flooding in Bedford
+County, TN</i> holds every watch and warning while they keep coming, and alerts more than 12 hours apart start a new episode.
+Such an alert never joins a nearby event of other reports (a storm report in the next county), nor renames it. Alerts saved by
+earlier versions, titled with just the county's name ("Bedford") and split into an event per update, are read and grouped
+again once, when you update to 0.66.5.</p>
 <p><b>Power outages.</b> An Infrastructure report about a power outage joins only other outages: never a gas leak, a fire or a
 water main break nearby, and no outage joins one of those. Outages are one event within about 100 km of each other, or in one
 state when only the state is known, while they keep coming (a day without a new report ends it). Stories naming no place at all

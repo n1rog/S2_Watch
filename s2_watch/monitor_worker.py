@@ -20,6 +20,7 @@ from s2_watch.geocoding import NominatimGeocoder
 from s2_watch.locating import LocationResolver, ResolvedLocation
 from s2_watch.models import Message, WatchForm
 from s2_watch.monitoring import Monitor, analyzer_name
+from s2_watch.nws_relay import learn_from, relay
 from s2_watch.overlays import CoverageTracker
 from s2_watch.storage import OFFICIAL_SENDERS, ReportInfo, SQLiteStore
 
@@ -78,6 +79,7 @@ class MonitorWorker(QObject):
     def start(self) -> None:
         self.store = SQLiteStore(self.database_path)
         self.resolver.set_corrections(self.store.place_corrections())
+        learn_from(self.store)      # the states each station's relayed NWS alerts name
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.poll)
         self._timer.start(1000)
@@ -122,6 +124,21 @@ class MonitorWorker(QObject):
             named = re.compile(r"\b(?:F|FA|B|MQ|RQ|AH|UH|CH|MH|KC|SU|MIG)\s?\d{1,3}[A-Z]?\b|\bCOLD WAR\b|\bSHOT DOWN\b")
             self.store.ungroup(since, lambda _incident, text: bool(named.search(text)))
             self.store.set_setting("migrations.designators", "1")
+        # Once: relayed NWS alerts ("Flash Flood Warning:Bedford till ...") were titled by the model
+        # ("Bedford"), placed nowhere and made a new event each update (before 0.66.5). They are read
+        # again by their own line and grouped by county.
+        if self.store.get_setting("migrations.nws_relay") != "1":
+            from s2_watch.analysis.rules import RuleBasedNewsAnalyzer
+
+            rules = RuleBasedNewsAnalyzer()
+
+            def restated(message):
+                result = rules.analyze(message)
+                return replace(result, summary=summarize(message, result, self.resolver.resolve(message)))
+
+            texts = self.store.restate_analyses(since, lambda message: relay(message) is not None, restated)
+            self.store.ungroup(since, lambda _incident, text: text in texts)
+            self.store.set_setting("migrations.nws_relay", "1")
         for report_id, message, category, summary in self.store.reports_needing_events(since):
             locations = self.resolver.resolve(message)
             text = f"{readable_text(message)} {summary}"
@@ -251,7 +268,7 @@ class MonitorWorker(QObject):
         if not self._batch or self._batch[-1].message is not message:
             return
         processed = self._batch[-1]
-        if result is not None and is_placeholder_summary(message, result.summary):
+        if result is not None and (is_placeholder_summary(message, result.summary) or relay(message) is not None):
             # The offline analyzer's summary repeats the message; write a headline instead
             # (an AI analyzer's own summary is kept).
             result = replace(result, summary=summarize(message, result, processed.locations))

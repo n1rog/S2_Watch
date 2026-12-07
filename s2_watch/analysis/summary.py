@@ -161,6 +161,11 @@ def summarize(message: Message, result: AnalysisResult, locations=()) -> str:
         return result.category if result.newsworthy else "Routine traffic"
     if not result.newsworthy:
         return _gist(body)
+    from s2_watch.nws_relay import relay
+
+    alert = relay(message)
+    if alert is not None and alert.county is not None:
+        return alert.title       # a relayed NWS alert: "Flooding in Coffee County, TN"
     if message.fields.get("digest") and len(body) <= 160:
         # A digest item is already a headline ("MN — New Richland emergency: ~9" rain,
         # 36 evacuated (KSTP)"): keep it, minus the state prefix and the news source.

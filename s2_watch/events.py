@@ -210,6 +210,11 @@ def incident_key(message) -> str:
             return f"{prefix}:{message.fields[field_name]}"
     if kind == "SPACE WEATHER" and message.fields.get("scale"):
         return f"space:{message.fields['scale'][0]}"
+    if kind == "BULLETIN":    # a relayed NWS alert: one event per county and hazard
+        from s2_watch.nws_relay import relay
+
+        alert = relay(message)
+        return alert.incident if alert is not None else ""
     return ""
 
 
@@ -426,8 +431,11 @@ def belongs(candidate: EventCandidate, category: str, hazards: set[str], place: 
     if candidate.incident and incident:
         if candidate.incident != incident:
             return False                        # two named fires are never one event
-        # An airport's ground stops on different days are separate episodes, not one event.
-        return not (incident.startswith("airport:") and seen - candidate.last_seen > EPISODE_GAP)
+        # An airport's ground stops on different days are separate episodes, not one event;
+        # so are a county's flood alerts half a day apart.
+        return not (incident.startswith(("airport:", "nws:")) and seen - candidate.last_seen > EPISODE_GAP)
+    if incident.startswith("nws:"):
+        return False      # a relayed county alert joins only that county's alerts (it names the event)
     if candidate.incident.startswith("airport:"):
         return False      # an airport's status updates only; news about a stoppage forms its own event
     national = {mark for mark in (marks or set()) if mark.startswith("national:")}

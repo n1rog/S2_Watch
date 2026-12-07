@@ -390,6 +390,14 @@ class LocationResolver:
             corrected = self._corrected(message)
             if corrected is not None:
                 return [corrected]
+        if message.fields.get("type") == "BULLETIN":
+            from s2_watch.nws_relay import relay
+
+            alert = relay(message)      # "Flash Flood Warning:Bedford till ...": that county
+            if alert is not None and alert.county is not None:
+                county = alert.county
+                return [self.gazetteer.with_area(ResolvedLocation("county", county["lat"], county["lon"], alert.place,
+                                                                  county["state"]))]
         if message.fields.get("type") == "BULLETIN" and message.fields.get("lat"):
             return self._bulletin(message)
         if message.fields.get("type") == "IPAWS ALERT":
