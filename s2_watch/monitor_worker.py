@@ -156,6 +156,21 @@ class MonitorWorker(QObject):
                 if location is not None:
                     self.store.place_event(event_id, report_id, location)
             self.store.set_setting("migrations.place_towns", "1")
+        # Once: events placed nowhere, or in a state only by a word ("strikes, or a shortage" was
+        # Oregon), whose words now name a country ("Ukrainian energy facilities", 0.66.6): placed
+        # there, so the coverage can hide them.
+        if self.store.get_setting("migrations.place_abroad") != "1":
+            from s2_watch.locating import load_gazetteer
+
+            offline = LocationResolver()
+            offline.set_corrections(self.store.place_corrections())
+            us_states = load_gazetteer().state_names
+            for event_id, report_id, message in self.store.unplaced_events(since, states_too=True):
+                location = next(iter(offline.resolve(message)), None)
+                if location is None or location.region or location.state in us_states:
+                    continue      # still nowhere, or in the U.S. (a state stays as it was)
+                self.store.place_event(event_id, report_id, location)
+            self.store.set_setting("migrations.place_abroad", "1")
         # Once: crime stories of one incident told in different words, split before 0.54.0.
         if self.store.get_setting("migrations.incident_marks") != "1":
             grouped += self.store.regroup_incidents(

@@ -933,9 +933,14 @@ covered; GDACS, switched on when an area beyond the U.S. is first added; hurrica
 internet outages by state and, elsewhere, by country), and U.S. sources pause while the
 U.S. isn't covered. Radio traffic is never dropped for being about somewhere else. What's
 on screen follows the coverage too: unticking an area hides the map markers, rows under the
-map and events located there at once, earlier ones included (nothing is deleted; travel
-advisories, messages naming no place, and your net's own traffic — JS8Call, MagCommstat,
-Commstat, VarAC, FLMSG — always show; APRS-IS and JS8SuperSpotter follow the coverage).
+map, events and Radio tab rows located there at once, earlier ones included (nothing is
+deleted; travel advisories and messages naming no place always show). Since 0.66.6 your net's
+own traffic (JS8Call, MagCommstat, Commstat, VarAC, FLMSG) follows the coverage like news: a
+QST about Ukraine shows only while Europe is ticked. An event placed only by the country a
+story names ("Protest — Iran") counts as that country's, and nationality words before war and
+infrastructure words ("Ukrainian energy facilities", "Russian drones") name the country. A
+state code that is also a word (OR, IN, ME, OK, HI, OH) counts in mixed-case text only when
+written in capitals ("strikes, or a shortage" isn't Oregon).
 Messages naming a country or one of about 1,900 major cities abroad are placed there
 (`s2_watch/world.py`, data from Natural Earth via `tools/build_world.py`); U.S. places
 always come first. A headline's outlet name (after "|", or after a dash when it matches the

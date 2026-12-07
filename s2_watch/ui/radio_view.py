@@ -135,7 +135,8 @@ class RadioView(QWidget):
 
     def shown(self) -> list:
         chosen, station = self.chosen(), self.station.text().strip()
-        items = [item for item in self.items if item.heard_on_air] if self.on_air.isChecked() else self.items
+        items = [item for item in self.items if item.covered]          # the coverage's areas only
+        items = [item for item in items if item.heard_on_air] if self.on_air.isChecked() else items
         if chosen == "stations":
             board = station_board(items)
             return [item for item in board if matches(item, "all", station=station)] if station else board

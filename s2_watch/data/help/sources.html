@@ -110,19 +110,20 @@ fetching; APRS-IS and JS8Call's live traffic can't be fetched later.</p>
 <p><b>Configuration → Coverage…</b> chooses the areas S2 Watch reports from: <b>United States</b> (the default), <b>North America</b>
 (Canada, Mexico, Greenland), <b>Central America and the Caribbean</b>, <b>South America</b>, <b>Europe</b>, <b>Africa</b>,
 <b>Asia and the Middle East</b>, <b>Oceania</b> and <b>Antarctica</b>. The dialog stays open while you tick as many as you
-like; <b>OK</b> applies them (at least one must be ticked) and <b>Cancel</b> changes nothing. Your net's own traffic
-(JS8Call, MagCommstat, Commstat, VarAC, FLMSG) is shown wherever it is about: a station chose to send it. Internet news,
-APRS-IS bulletins and JS8SuperSpotter spots, which relay the whole world's stations, follow the coverage.</p>
+like; <b>OK</b> applies them (at least one must be ticked) and <b>Cancel</b> changes nothing. Everything follows it: internet news, APRS-IS bulletins and JS8SuperSpotter spots, and (since 0.66.6) your net's own
+traffic (JS8Call, MagCommstat, Commstat, VarAC, FLMSG) too. A QST or RFI about Ukraine shows only while Europe is ticked.</p>
 <ul>
 <li><b>Worldwide sources follow it:</b> USGS earthquakes (M4.5+ in covered areas; M6+ anywhere always), GDELT news (U.S. news alone
 while only the U.S. is covered; English news about the covered areas otherwise), GDACS disasters (switched on when you first add an area
 beyond the U.S.), hurricanes, and internet outages (by state in the U.S., by country elsewhere).</li>
 <li><b>U.S. sources</b> (NWS, SPC, NIFC, FEMA, FAA, IPAWS, river gauges, NASA FIRMS, CBP) pause while the U.S. isn't covered.</li>
-<li><b>Radio traffic is never dropped</b> for being about somewhere else: your network's reports are always kept. Messages naming a country
+<li><b>Radio traffic is never dropped</b> for being about somewhere else: your network's reports are always kept, only hidden
+while their country isn't ticked. Messages naming a country
 or a major city abroad are placed there on the map.</li>
-<li><b>What's on screen follows it too.</b> Untick an area and the map markers, the rows under the map and the events located there
-hide at once, including ones received earlier; tick it again and they come back. Nothing is deleted, and a message that names no place
-always shows.</li>
+<li><b>What's on screen follows it too.</b> Untick an area and the map markers, the rows under the map, the Radio tab's rows and the events
+located there hide at once, including ones received earlier; tick it again and they come back. Nothing is deleted, and a message that
+names no place always shows. An event placed only by the country a story names ("Protest — Iran") counts as that country's. When you
+update to 0.66.6, events saved with no place whose words now name a country ("Ukrainian energy facilities") are placed there once.</li>
 <li><b>APRS follows it by station.</b> APRS-IS carries the whole world, so a bulletin is kept only when its station is in a covered
 area: placed by its position beacon, or else a U.S. call sign counts as the U.S. A station abroad that sends no beacon can't be placed
 and is dropped unless every area is ticked. Bulletins already on screen hide the same way.</li>

@@ -56,6 +56,16 @@ class RadioItem:
     exercise: str = ""
     state: str = ""
     children: list["RadioItem"] = field(default_factory=list)
+    region: int | None = None                  # its report's MARS region and point (the coverage)
+    point: tuple | None = None
+
+    @property
+    def covered(self) -> bool:
+        """Whether its place is in the coverage (Configuration → Coverage): a report placed in a
+        country not ticked hides; one placed nowhere shows."""
+        from s2_watch import world
+
+        return world.everything_covered() or world.covers(world.place_area(self.state, self.region, self.point))
 
     @property
     def when(self) -> datetime:
@@ -255,7 +265,8 @@ def group(rows) -> list[RadioItem]:
         if item is None:
             item = RadioItem(key, message, [], row.get("report_id"), row.get("event_id"),
                              bool(row.get("newsworthy")), row.get("category") or "routine",
-                             row.get("urgency") or "low", row.get("exercise") or "", row.get("state") or "")
+                             row.get("urgency") or "low", row.get("exercise") or "", row.get("state") or "",
+                             region=row.get("region"), point=row.get("point"))
             items[key] = item
             if message.fields.get("digest_item"):
                 pending_items.append((f"{message.source_application}|"

@@ -69,7 +69,9 @@ _AFFAIRS = (r"PROTESTS?|PROTESTERS|DEMONSTRATORS?|DEMONSTRATIONS?|RIOTS?|RIOTERS
             r"GOVERNMENT|PRESIDENT|PRIME MINISTER|PM|MINISTER|MINISTRY|PARLIAMENT|LAWMAKERS|ELECTIONS?|VOTERS|"
             r"MILITARY|ARMY|TROOPS|SOLDIERS|FORCES|NAVY|AIR FORCE|AUTHORITIES|OFFICIALS|COURT|CAPITAL|BORDER|COAST GUARD|"
             r"EMBASSY|CITIZENS|NATIONALS|FARMERS|WORKERS|UNIONS?|REBELS|MILITANTS|JUNTA|REGIME|LEADER|CITIES|TOWNS?|"
-            r"VILLAGES?|STATE MEDIA|CAPITAL")
+            r"VILLAGES?|STATE MEDIA|CAPITAL|ENERGY|POWER GRID|POWER PLANTS?|GRID|INFRASTRUCTURE|REGIONS?|OBLASTS?|"
+            r"PROVINCES?|TERRITORY|AIRSPACE|SHIPS?|VESSELS?|DRONES?|MISSILES?|BOMBING|SHELLING|ATTACKS?|OFFENSIVE|"
+            r"SABOTAGE|CAPTIVITY|PRISONS?|PRISONERS?|SPY|SPIES|SETTLEMENTS|DEATH TOLL")
 _DEMONYM = re.compile(r"\b(" + "|".join(sorted(DEMONYMS, key=len, reverse=True)) + r")\s+(?:" + _AFFAIRS + r")\b")
 
 # Spellings people write for cities Natural Earth names differently.
@@ -250,15 +252,12 @@ def locations_covered(locations) -> bool:
 
 # U.S. guidance about other countries: shown whatever the coverage.
 ALWAYS_COVERED_TYPES = {"TRAVEL ADVISORY"}
-# The operator's own net and radio applications: what a station chose to send is shown whatever
-# its place (a hijacked ship off Yemen, sent as a QST, was hidden by a U.S. coverage before 0.65.2).
-# Coverage limits the internet's world news; APRS-IS and JS8SuperSpotter relay the whole world's
-# stations, so they still follow it.
-NET_APPLICATIONS = {"JS8Call", "MagCommstat", "Commstat", "VarAC", "FLMSG"}
+# The net's own traffic follows the coverage like news (from 0.66.6; shown everywhere in 0.65.2–0.66.5):
+# a QST about Ukraine hides while only the U.S. is covered. The Radio tab still lists all of it.
 
 
 def always_covered(message) -> bool:
-    return message.fields.get("type") in ALWAYS_COVERED_TYPES or message.source_application in NET_APPLICATIONS
+    return message.fields.get("type") in ALWAYS_COVERED_TYPES
 
 
 def message_covered(message, locations) -> bool:
@@ -274,19 +273,28 @@ def message_covered(message, locations) -> bool:
     return locations_covered(locations)
 
 
-def event_area(event) -> str | None:
-    """The world area of an event (an EventSummary): from its state, region or first point."""
+def place_area(state: str, region=None, point=None) -> str | None:
+    """The world area of a saved place (an event's or a report's): its U.S. state or MARS region,
+    its point, or the country it names ("Protest — Iran", placed only by the country); None: nowhere."""
     from s2_watch.locating import load_gazetteer
 
-    if event.region or (event.state and event.state in load_gazetteer().state_names):
+    if region or (state and state in load_gazetteer().state_names):
         return "us"
-    return area_at(*event.points[0]) if event.points else None
+    if point is not None and point[0] is not None and point[1] is not None:
+        return area_at(*point)
+    country = load_world().country_names.get(normalize(state)) if state else None
+    return country["area"] if country else None
+
+
+def event_area(event) -> str | None:
+    """The world area of an event (an EventSummary): from its state, region or first point."""
+    return place_area(event.state, event.region, event.points[0] if event.points else None)
 
 
 def event_covered(event) -> bool:
-    """Whether an event is shown: in the coverage, or reported by the operator's net."""
-    return (everything_covered() or covers(event_area(event))
-            or any(source in NET_APPLICATIONS for source in getattr(event, "sources", ())))
+    """Whether an event is shown: in the coverage (or placed nowhere), or a State Department
+    travel advisory (U.S. guidance about other countries)."""
+    return everything_covered() or covers(event_area(event)) or event.title.startswith("Travel advisory")
 
 
 @lru_cache(maxsize=1)

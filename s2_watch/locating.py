@@ -52,6 +52,7 @@ _LOCATIVE = re.compile(
 _COUNTY = re.compile(rf"\b({_WORD}(?:\s+{_WORD}){{0,2}})\s+(?:COUNTY|CNTY|CO\.|PARISH|BOROUGH)(?![A-Z])")
 _COUNTY_SUFFIX = re.compile(r"\s(?:COUNTY|CNTY|CO\.?|PARISH|BOROUGH)$")
 # Status lines usually open with the state: "MO - FLOOD WATCH", "AZ: Dust engulfs ...".
+_WORD_CODES = {"IN", "OR", "ME", "OK", "HI", "OH"}     # state codes that are also everyday words
 _STATE_PREFIX = re.compile(r"^\s*([A-Z]{2})(?:\s*/\s*[A-Z]{2})*\s*[-–—:]")
 # In StatReps and CommStat status lines (",EM12JV,1,X23,+,TX USUAL RIG") the state
 # opens the text even without punctuation.
@@ -513,8 +514,13 @@ class LocationResolver:
         g = self.gazetteer
         states: list[str] = []
         city_state_pairs: list[tuple[str, str]] = []
+        # A code that is also a word counts only as written in capitals: "strikes, or a shortage" isn't Oregon.
+        word_codes = {code for code in _WORD_CODES if re.search(rf"\b{code}\b", text)} if text != text.upper() \
+            else set(_WORD_CODES)
         for match in self._city_state.finditer(upper):
             state = match.group(2) or g.state_by_name.get(match.group(3) or "", "")
+            if match.group(2) in _WORD_CODES and match.group(2) not in word_codes:
+                continue
             if state:
                 # "FLOODING IN TULSA, OK" -> "TULSA"
                 city = _PREPOSITIONS.split(match.group(1))[-1].strip()

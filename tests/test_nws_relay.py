@@ -82,3 +82,44 @@ def test_one_event_per_county_and_hazard_whatever_the_end_time(tmp_path: Path) -
     assert titles[events[1]] == "Flooding in Coffee County, TN"
     assert titles[events[4]] == "Flooding in Bedford County, TN"
     store.close()
+
+
+def test_an_event_placed_only_by_a_foreign_country_follows_the_coverage() -> None:
+    from s2_watch import world
+    from s2_watch.events import EventSummary
+
+    def event(title, state, sources=("OSINT",)):
+        return EventSummary(1, title, "Civil Unrest", state, None, START, START, 1, sources, "medium", "", None)
+
+    world.set_coverage(["us"])
+    try:
+        assert not world.event_covered(event("Protest — Iran", "Iran"))
+        assert world.event_covered(event("Protest — Ohio", "OH"))
+        assert not world.event_covered(event("Invasion — Russia", "Russia", ("MagCommstat",)))   # the net's too (0.66.6)
+        assert world.event_covered(event("Travel advisory — Russia · Level 4: Do Not Travel", "Russia"))
+    finally:
+        world.set_coverage(["us"])
+
+
+def test_radio_traffic_placed_abroad_hides_with_the_coverage() -> None:
+    from s2_watch import world
+    from s2_watch.radio_traffic import RadioItem
+
+    world.set_coverage(["us"])
+    try:
+        message = Message("MagCommstat", "RFI 4547 - strikes on Ukrainian energy facilities")
+        assert not RadioItem("a", message, state="Ukraine").covered
+        assert RadioItem("b", message, state="TN").covered
+        assert RadioItem("c", message).covered                 # placed nowhere: shown
+        world.set_coverage(["us", "europe"])
+        assert RadioItem("a", message, state="Ukraine").covered
+    finally:
+        world.set_coverage(["us"])
+
+
+def test_a_lowercase_or_is_not_oregon() -> None:
+    resolver = LocationResolver()
+    text = "a long cold snap plus large-scale strikes, or a shortage of air-defense missiles in Ukraine"
+    assert [location.label for location in resolver.resolve(Message("MagCommstat", text))] == ["Ukraine"]
+    assert [location.label for location in resolver.resolve(Message("MagCommstat", "FLOODING IN PORTLAND, OR"))] == \
+        ["Portland, OR"]

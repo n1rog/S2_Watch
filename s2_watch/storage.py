@@ -662,7 +662,8 @@ class SQLiteStore:
         report's judgement: for the Radio tab (s2_watch.radio_traffic.group folds the copies)."""
         rows = self.connection.execute(
             """SELECT m.id, m.source_application, m.form_name, m.raw_content, m.received_at, m.fields_json,
-                      m.report_id, r.event_id, r.newsworthy, r.category, r.urgency, r.exercise, r.state
+                      m.report_id, r.event_id, r.newsworthy, r.category, r.urgency, r.exercise, r.state,
+                      r.region, r.lat, r.lon
                FROM messages m LEFT JOIN reports r ON r.id = m.report_id
                WHERE m.source_application != 'OSINT' AND m.received_at >= ? AND m.received_at <= ?
                ORDER BY m.received_at, m.id""",
@@ -670,7 +671,8 @@ class SQLiteStore:
         ).fetchall()
         return [{"message_id": int(row[0]), "message": self._message_row(*row[1:6]), "report_id": row[6],
                  "event_id": row[7], "newsworthy": bool(row[8]), "category": row[9] or "routine",
-                 "urgency": row[10] or "low", "exercise": row[11] or "", "state": row[12] or ""} for row in rows]
+                 "urgency": row[10] or "low", "exercise": row[11] or "", "state": row[12] or "",
+                 "region": row[13], "point": (row[14], row[15])} for row in rows]
 
     def report_event_id(self, report_id: int) -> int | None:
         row = self.connection.execute("SELECT event_id FROM reports WHERE id = ?", (report_id,)).fetchone()
@@ -1148,14 +1150,16 @@ class SQLiteStore:
                  old_lat, old_lon, event_id))
         self.connection.commit()
 
-    def unplaced_events(self, since: datetime) -> list[tuple[int, int, Message]]:
-        """Events since ``since`` with no place at all: (event id, its first report, that report's message)."""
+    def unplaced_events(self, since: datetime, states_too: bool = False) -> list[tuple[int, int, Message]]:
+        """Events since ``since`` with no place at all (``states_too``: or only a state, no point):
+        (event id, its first report, that report's message)."""
         rows = self.connection.execute(
             """SELECT e.id, r.id, m.source_application, m.form_name, m.raw_content, m.received_at, m.fields_json
                FROM events e
                JOIN reports r ON r.id = (SELECT MIN(id) FROM reports WHERE event_id = e.id)
                JOIN messages m ON m.id = (SELECT MIN(id) FROM messages WHERE report_id = r.id)
-               WHERE e.last_seen >= ? AND e.state = '' AND e.lat IS NULL""", (utc_iso(since),)).fetchall()
+               WHERE e.last_seen >= ? AND (e.state = '' OR ?) AND e.lat IS NULL""",
+            (utc_iso(since), int(states_too))).fetchall()
         events = []
         for event_id, report_id, application, form_name, raw, received_at, fields_json in rows:
             try:
@@ -1170,7 +1174,10 @@ class SQLiteStore:
     def place_event(self, event_id: int, report_id: int, location) -> None:
         """Give an event (and its first report) a place found later, and name it in their titles."""
         from s2_watch.events import titled_with_place
+        from s2_watch.locating import load_gazetteer
 
+        old_state = self.connection.execute("SELECT state FROM events WHERE id = ?", (event_id,)).fetchone()
+        old_name = load_gazetteer().state_names.get(old_state[0] if old_state else "", "")
         self.connection.execute(
             "UPDATE events SET lat = ?, lon = ?, state = ?, region = ?, place_level = ? WHERE id = ?",
             (location.lat, location.lon, location.state or "", location.region,
@@ -1179,6 +1186,8 @@ class SQLiteStore:
             "UPDATE reports SET lat = ?, lon = ?, state = ?, region = ?, place_level = ? WHERE id = ?",
             (location.lat, location.lon, location.state or "", location.region, location.level, report_id))
         title = self.connection.execute("SELECT title FROM events WHERE id = ?", (event_id,)).fetchone()[0]
+        if old_name and title.endswith(f" — {old_name}") and location.state != old_state[0]:
+            title = title[:-len(f" — {old_name}")]       # the state it was wrongly placed in
         self.connection.execute("UPDATE events SET title = ? WHERE id = ?",
                                 (titled_with_place(title, location.label), event_id))
         for analysis_id, summary in self.connection.execute(
