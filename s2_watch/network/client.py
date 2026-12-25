@@ -102,8 +102,16 @@ class NetworkClient:
     def overview(self) -> dict:
         return self.request("GET", "/v1/admin/overview")
 
-    def decide(self, call: str, action: str) -> dict:
-        return self.request("POST", "/v1/admin/decide", {"call": call, "action": action})
+    def decide(self, call: str, action: str, sign_key: str = "") -> dict:
+        """``sign_key``: for approving, the keys the administrator compared (the server refuses
+        if the request has changed since)."""
+        data = {"call": call, "action": action}
+        if sign_key:
+            data["sign_key"] = sign_key
+        return self.request("POST", "/v1/admin/decide", data)
+
+    def refuse_many(self, calls: list[str]) -> dict:
+        return self.request("POST", "/v1/admin/refuse-many", {"calls": calls})
 
     def pause(self, paused: bool) -> dict:
         return self.request("POST", "/v1/admin/pause", {"paused": paused})

@@ -18,7 +18,10 @@ CREATE TABLE IF NOT EXISTS members (
     last_seen INTEGER,
     -- An approved member asking to use new keys (a new computer); the administrator decides.
     pending_sign_key TEXT,
-    pending_box_key TEXT
+    pending_box_key TEXT,
+    -- Where a waiting request came from: a keyed hash of its internet address (an IPv6 /64),
+    -- only to limit how many requests one address leaves waiting. Cleared once decided.
+    request_source TEXT
 );
 
 -- Messages are stored encrypted: the server can't read them. Deleted once every

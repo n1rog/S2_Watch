@@ -50,3 +50,28 @@ def test_conversations_unread_counts_and_a_queued_message(main_window, tmp_path)
     assert sent.direction == "out" and sent.text == "Roger, QRV" and sent.state == "queued"
     assert "waiting to send" in view.thread.toPlainText()
     window.network.shutdown()
+
+
+def test_a_contact_s_changed_keys_are_confirmed_by_their_station_code(main_window, monkeypatch) -> None:
+    from PySide6.QtWidgets import QMessageBox
+
+    window = main_window()
+    window.store.set_setting("operator.callsign", "N1ROG")
+    store = window.network.store
+    old, new = Identity.create("K7ABC"), Identity.create("K7ABC")
+    store.save_contacts([{"call": "K7ABC", "sign_key": old.sign_key, "box_key": old.box_key}])
+    store.save_contacts([{"call": "K7ABC", "sign_key": new.sign_key, "box_key": new.box_key}])
+    store.add_outgoing("h-0001", "N1ROG", "K7ABC", {"kind": "text", "text": "held"})
+    store.hold("h-0001", "K7ABC's keys changed: compare their new station code with them, then confirm it.")
+    view = window.messages_view
+    view.open_conversation("K7ABC")
+    assert "Confirm the new code" in view.header.text() and "held" in view.thread.toPlainText()
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *args, **kwargs: asked.append(args[2]) or QMessageBox.StandardButton.Yes)
+    view._link_clicked("confirm:K7ABC")
+    assert new.code in asked[0]                               # the new code, to compare aloud
+    assert not store.contact("K7ABC").held and store.message("h-0001").state == "queued"
+    view.show_thread()
+    assert "you confirmed" in view.header.text()
+    window.network.shutdown()

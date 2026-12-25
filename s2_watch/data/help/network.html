@@ -22,7 +22,9 @@ this computer's keys and sends the request. Then tell the administrator your <b>
 anyone could send a request in your name, but only your computer has your code. Once approved, the status says
 <i>Connected</i> and the Messages tab fills with the member list.</p>
 <p>A new computer, or a reinstall without your keys, sends a new request with new keys; the administrator approves it
-as <i>new computer for a member</i>, and your old computer stops working. To move to a new computer without that,
+as <i>new computer for a member</i>, and your old computer stops working. If the status ever says <b>someone has asked
+to replace this computer's keys</b> and it wasn't you, tell the administrator to refuse it: someone is trying to take
+over your call sign. To move to a new computer without that,
 use <b>Export Keys…</b> on the old one (a file protected by a passphrase) and <b>Import Keys…</b> on the new one. Keep
 that file and its passphrase safe: anyone with both can send messages as you.</p>
 
@@ -32,14 +34,19 @@ Message…</b> picks a member; write, then <b>Send</b> or Ctrl+Enter. Under each
 <table>
 <tr><th>It says</th><th>Means</th></tr>
 <tr><td>waiting to send</td><td>Kept on this computer until the server can be reached (offline, or the network paused)</td></tr>
+<tr><td>held</td><td>The member's keys changed; nothing goes to them until you confirm their new station code (below)</td></tr>
 <tr><td>sent, not collected yet</td><td>On the server, waiting for the recipient's S2 Watch to collect it</td></tr>
 <tr><td>delivered</td><td>Collected by the recipient, and deleted from the server</td></tr>
 <tr><td>not sent</td><td>Refused (for example, not a member); <b>Try again</b> resends it</td></tr>
 <tr><td>not collected within 30 days</td><td>The server deletes messages nobody collected after 30 days</td></tr>
 </table>
 <p>A new message shows in the status bar and, when you are elsewhere, as a desktop alert; clicking it opens the
-conversation. Right-click a conversation to delete it from this computer. The header shows the member's station code,
-and says so if their keys changed (a new computer, approved by the administrator).</p>
+conversation. Right-click a conversation to delete it from this computer. The header shows the member's station code.</p>
+<p><b>When a member's keys change</b>, the header turns red and nothing is sent to them. Usually they moved to a new
+computer, but it would look the same if someone who took over the server swapped their keys to read their messages.
+Ask them to read you the station code shown in their <b>Configuration → S2 Watch Network…</b>, by radio or phone, and
+click <b>Confirm the new code…</b>. If the codes match, the held messages go. If they don't, don't confirm, and tell the
+administrator.</p>
 
 <h2>Privacy and safety</h2>
 <ul>
@@ -49,8 +56,13 @@ server does see who sent a message to whom, and when.</li>
 <li><b>No passwords.</b> Every request is signed with this computer's key, which never leaves it (it is kept in
 <code>network_identity.json</code> beside the database, readable only by you). The administrator approves each member
 and can revoke anyone.</li>
-<li><b>Your copies</b> are kept on this computer in plain text, like the rest of S2 Watch's data. The server deletes each
+<li><b>Your copies</b> are kept on this computer in plain text, like the rest of S2 Watch's data, and are in its
+backups. Anyone who can use your computer account, or read your backups, can read them. The server deletes each
 message once it is collected.</li>
+<li><b>Keys are long-lived.</b> Someone who stole your key file and had also kept copies of your encrypted messages from
+the server could read them. Guard the key file and any exported copy.</li>
+<li><b>Overload.</b> Someone flooding the server's address with junk can use up a day's free allowance. It never costs
+money: messages wait until 00:00 UTC.</li>
 <li>Internet messages never go on the air, so amateur radio's rule against encryption doesn't apply to them.</li>
 </ul>
 
@@ -65,11 +77,19 @@ computer and go once the server answers again.</p>
 <code>server/README.md</code> in S2 Watch's source. In <b>Configuration → S2 Watch Network… → Administer
 Network…</b>:</p>
 <ul>
-<li><b>Requests waiting</b>: compare each station code with the member, then <b>Approve</b> or <b>Refuse</b>. A refused
-request can be made again a day later.</li>
+<li><b>Requests waiting</b>: compare each station code with the member, then <b>Approve</b> or <b>Refuse</b>. Approve asks
+you once more whether the member read you that code. Only those exact keys are approved: if anyone asks again in the
+member's name in the meantime, the server refuses and you compare the new code. A request for a <b>new computer for a
+member</b> is just as easy to fake, so treat it the same way. A refused request can be made again a day later, and is
+forgotten after 30 days.</li>
+<li><b>Refuse All Waiting…</b> clears a flood of made-up requests in one go. One internet address can leave at most 3
+requests waiting, so a flood needs many addresses.</li>
 <li><b>Members</b>: <b>Revoke</b> stops a member at once; <b>Restore</b> undoes it; <b>Remove from List</b> lets a refused or
 revoked call sign ask again.</li>
 <li><b>Pause the network for everyone</b>: members' messages wait on their computers until you resume it.</li>
 <li>The day's estimated use against the free limits, and how many messages are waiting to be collected.</li>
 </ul>
-<p>Never switch the Cloudflare account to the paid Workers plan: that is the only way the network could ever cost money.</p>
+<p>Never switch the Cloudflare account to the paid Workers plan: that is the only way the network could ever cost money.
+Turn on two-factor sign-in for the Cloudflare account: whoever controls it controls the network. Keep an exported copy
+of your keys (<b>Export Keys…</b>); if they are lost, <code>server/README.md</code> explains how to become the
+administrator again.</p>

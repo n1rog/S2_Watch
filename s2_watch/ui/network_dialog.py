@@ -251,6 +251,9 @@ class AdminDialog(QDialog):
         approve.clicked.connect(lambda: self._decide(self.requests, "approve"))
         refuse = QPushButton("Refuse")
         refuse.clicked.connect(lambda: self._decide(self.requests, "refuse"))
+        refuse_all = QPushButton("Refuse All Waiting…")
+        refuse_all.setToolTip("For a flood of made-up requests: refuses every request listed")
+        refuse_all.clicked.connect(self._refuse_all)
         revoke = QPushButton("Revoke")
         revoke.clicked.connect(lambda: self._decide(self.members, "revoke"))
         restore = QPushButton("Restore")
@@ -268,7 +271,9 @@ class AdminDialog(QDialog):
         layout.addWidget(self.paused)
         layout.addWidget(self.usage)
         check = QLabel("Before approving, compare the station code with the member (by radio or phone): anyone could "
-                       "send a request in their name, but only their computer has their code.")
+                       "send a request in their name, but only their computer has their code. A request for a "
+                       "<b>new computer</b> is just as easy to fake: approve it only once the member has read you "
+                       "the new code.")
         check.setWordWrap(True)
         layout.addWidget(QLabel("<b>Requests waiting</b>"))
         layout.addWidget(check)
@@ -277,6 +282,7 @@ class AdminDialog(QDialog):
         row.addWidget(approve)
         row.addWidget(refuse)
         row.addStretch(1)
+        row.addWidget(refuse_all)
         layout.addLayout(row)
         layout.addWidget(QLabel("<b>Members</b>"))
         layout.addWidget(self.members, 2)
@@ -327,7 +333,8 @@ class AdminDialog(QDialog):
                 request["call"], request.get("name", ""), request.get("note", ""),
                 _when(self.format_time, request.get("requested_at")),
                 fingerprint(request["sign_key"], request["box_key"]),
-                "new computer for a member" if request.get("key_change") else "new member"])
+                "new computer for a member" if request.get("key_change") else "new member"],
+                request["sign_key"])
         self.members.setRowCount(0)
         for member in overview.get("members", []):
             status = member["status"] + (" (administrator)" if member.get("admin") else "")
@@ -335,13 +342,16 @@ class AdminDialog(QDialog):
                 member["call"], member.get("name", ""), status, _when(self.format_time, member.get("last_seen")),
                 fingerprint(member["sign_key"], member["box_key"])])
 
-    @staticmethod
-    def _add_row(table: QTableWidget, call: str, values: list[str]) -> None:
+    KEY_ROLE = Qt.ItemDataRole.UserRole + 1
+
+    @classmethod
+    def _add_row(cls, table: QTableWidget, call: str, values: list[str], sign_key: str = "") -> None:
         row = table.rowCount()
         table.insertRow(row)
         for column, value in enumerate(values):
             item = QTableWidgetItem(str(value))
             item.setData(Qt.ItemDataRole.UserRole, call)
+            item.setData(cls.KEY_ROLE, sign_key)
             table.setItem(row, column, item)
 
     def _decide(self, table: QTableWidget, action: str) -> None:
@@ -349,12 +359,35 @@ class AdminDialog(QDialog):
         if row < 0:
             return
         call = table.item(row, 0).data(Qt.ItemDataRole.UserRole)
+        sign_key = table.item(row, 0).data(self.KEY_ROLE) or ""
+        if action == "approve":
+            code, kind = table.item(row, 4).text(), table.item(row, 5).text()
+            new_computer = kind.startswith("new computer")
+            question = (f"Approve {'new keys for ' if new_computer else ''}{call}?\n\n"
+                        + (f"Anyone can ask for new keys in {call}'s name. " if new_computer else "")
+                        + f"Approve only if {call} has read you this station code, by radio or phone:\n\n    {code}")
+            if QMessageBox.question(self, "Approve", question, QMessageBox.StandardButton.Yes
+                                    | QMessageBox.StandardButton.No,
+                                    QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+                return
         if action in ("revoke", "remove"):
             question = (f"Revoke {call}? They can no longer send or collect messages." if action == "revoke"
                         else f"Remove {call} from the list? They may then ask to join again.")
             if QMessageBox.question(self, "Administer", question) != QMessageBox.StandardButton.Yes:
                 return
-        self.service.admin(lambda client: client.decide(call, action), self._after)
+        self.service.admin(lambda client: client.decide(call, action, sign_key if action == "approve" else ""),
+                           self._after)
+
+    def _refuse_all(self) -> None:
+        calls = sorted({self.requests.item(row, 0).data(Qt.ItemDataRole.UserRole)
+                        for row in range(self.requests.rowCount())})
+        if not calls:
+            return
+        question = (f"Refuse all {len(calls)} requests listed? New members may ask again a day later; requests "
+                    "for a new computer are dropped. Requests that arrive after you refreshed are left.")
+        if QMessageBox.question(self, "Refuse all", question) != QMessageBox.StandardButton.Yes:
+            return
+        self.service.admin(lambda client: client.refuse_many(calls), self._after)
 
     def _pause_clicked(self, paused: bool) -> None:
         self.service.admin(lambda client: client.pause(paused), self._after)

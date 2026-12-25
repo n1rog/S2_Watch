@@ -24,7 +24,7 @@ class NetMessage:
     body: dict
     sent_at: datetime
     received_at: datetime | None
-    state: str                 # out: queued, sent, delivered, expired, failed; in: received, unreadable
+    state: str                 # out: queued, held, sent, delivered, expired, failed; in: received, unreadable
     error: str
     read: bool
 
@@ -49,6 +49,7 @@ class Contact:
     box_key: str
     admin: bool
     key_changed_at: datetime | None
+    held: bool = False         # their keys changed and the change isn't confirmed: nothing is sent to them
 
 
 def _time(value: str | None) -> datetime | None:
@@ -90,6 +91,9 @@ class NetworkStore:
                 key_changed_at TEXT
             )"""
         )
+        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(net_contacts)")}
+        if "held" not in columns:
+            self.connection.execute("ALTER TABLE net_contacts ADD COLUMN held INTEGER NOT NULL DEFAULT 0")
         self.connection.commit()
 
     def close(self) -> None:
@@ -137,6 +141,9 @@ class NetworkStore:
         self.connection.execute("UPDATE net_messages SET state = ?, error = ? WHERE id = ?", (state, error, message_id))
         self.connection.commit()
 
+    def hold(self, message_id: str, error: str) -> None:
+        self.set_state(message_id, "held", error)
+
     def retry(self, message_id: str) -> None:
         self.connection.execute("UPDATE net_messages SET state = 'queued', error = '' WHERE id = ? AND "
                                 "direction = 'out' AND state = 'failed'", (message_id,))
@@ -182,7 +189,9 @@ class NetworkStore:
     # -- members -------------------------------------------------------------------------
 
     def save_contacts(self, members: list[dict]) -> list[str]:
-        """Bring the member list up to date; the call signs whose keys changed (a new computer)."""
+        """Bring the member list up to date; the call signs whose keys changed (a new computer,
+        or keys swapped by whoever controls the server). Their messages are held until the
+        change is confirmed (``confirm_keys``)."""
         changed = []
         now = _now()
         known = {row[0]: (row[1], row[2]) for row in
@@ -202,32 +211,43 @@ class NetworkStore:
                 changed.append(call)
             self.connection.execute(
                 "UPDATE net_contacts SET name = ?, sign_key = ?, box_key = ?, admin = ?, member = 1, "
-                "key_changed_at = CASE WHEN sign_key != ? OR box_key != ? THEN ? ELSE key_changed_at END "
-                "WHERE call = ?", (member.get("name", ""), *keys, int(bool(member.get("admin"))), *keys, now, call))
+                "key_changed_at = CASE WHEN sign_key != ? OR box_key != ? THEN ? ELSE key_changed_at END, "
+                "held = CASE WHEN sign_key != ? OR box_key != ? THEN 1 ELSE held END "
+                "WHERE call = ?", (member.get("name", ""), *keys, int(bool(member.get("admin"))), *keys, now,
+                                   *keys, call))
         # No longer members (revoked): kept, so their old messages still show who they were.
         for call in set(known) - current:
             self.connection.execute("UPDATE net_contacts SET member = 0 WHERE call = ?", (call,))
         self.connection.commit()
         return changed
 
+    def confirm_keys(self, call: str) -> int:
+        """The new station code was compared with ``call``: their held messages go; how many."""
+        self.connection.execute("UPDATE net_contacts SET held = 0 WHERE call = ?", (call.upper(),))
+        cursor = self.connection.execute(
+            "UPDATE net_messages SET state = 'queued', error = '' WHERE peer = ? AND direction = 'out' "
+            "AND state = 'held'", (call.upper(),))
+        self.connection.commit()
+        return cursor.rowcount
+
+    _CONTACT = "call, name, sign_key, box_key, admin, key_changed_at, held"
+
     def _contact(self, row) -> Contact:
-        return Contact(row[0], row[1], row[2], row[3], bool(row[4]), _time(row[5]))
+        return Contact(row[0], row[1], row[2], row[3], bool(row[4]), _time(row[5]), bool(row[6]))
 
     def contact(self, call: str) -> Contact | None:
         row = self.connection.execute(
-            "SELECT call, name, sign_key, box_key, admin, key_changed_at FROM net_contacts WHERE call = ?",
-            (call.upper(),)).fetchone()
+            f"SELECT {self._CONTACT} FROM net_contacts WHERE call = ?", (call.upper(),)).fetchone()
         return self._contact(row) if row else None
 
     def member(self, call: str) -> Contact | None:
         """``call``'s keys, if they are a member now (not revoked)."""
         row = self.connection.execute(
-            "SELECT call, name, sign_key, box_key, admin, key_changed_at FROM net_contacts WHERE call = ? AND member = 1",
-            (call.upper(),)).fetchone()
+            f"SELECT {self._CONTACT} FROM net_contacts WHERE call = ? AND member = 1", (call.upper(),)).fetchone()
         return self._contact(row) if row else None
 
     def contacts(self, members_only: bool = True) -> list[Contact]:
         rows = self.connection.execute(
-            "SELECT call, name, sign_key, box_key, admin, key_changed_at FROM net_contacts "
+            f"SELECT {self._CONTACT} FROM net_contacts "
             + ("WHERE member = 1 " if members_only else "") + "ORDER BY call").fetchall()
         return [self._contact(row) for row in rows]

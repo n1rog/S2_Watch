@@ -17,6 +17,7 @@ from s2_watch.network.service import MAX_TEXT, NetworkService, NetworkState
 
 STATE_TEXT = {
     "queued": "waiting to send",
+    "held": "held",
     "sent": "sent, not collected yet",
     "delivered": "delivered",
     "expired": "not collected within 30 days",
@@ -54,7 +55,9 @@ class MessagesView(QWidget):
 
         self.header = QLabel()
         self.header.setWordWrap(True)
-        self.header.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.header.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                            | Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        self.header.linkActivated.connect(self._link_clicked)
         self.thread = QTextBrowser()
         self.thread.setOpenLinks(False)
         self.thread.anchorClicked.connect(self._link_clicked)
@@ -166,9 +169,16 @@ class MessagesView(QWidget):
             lines.append(f"Station code {escape(fingerprint(contact.sign_key, contact.box_key))}")
             if store.member(self.peer) is None:
                 lines.append("<span style='color:#b00'>No longer a member of the network.</span>")
-            if contact.key_changed_at:
-                lines.append(f"<i>Their keys changed {escape(self.format_time(contact.key_changed_at))}: a new "
-                             "computer, approved by the administrator.</i>")
+            if contact.held:
+                lines.append(
+                    f"<span style='color:#b00'><b>Their keys changed "
+                    f"{escape(self.format_time(contact.key_changed_at)) if contact.key_changed_at else ''}.</b> "
+                    "Nothing is sent to them, and messages from them may not be theirs, until you compare their new "
+                    "station code with them by radio or phone.</span> "
+                    f"<a href='confirm:{escape(self.peer)}'>Confirm the new code…</a>")
+            elif contact.key_changed_at:
+                lines.append(f"<i>Their keys changed {escape(self.format_time(contact.key_changed_at))}; you confirmed "
+                             "the new station code.</i>")
         self.header.setText(" · ".join(lines))
         blocks = []
         for message in store.thread(self.peer):
@@ -184,6 +194,8 @@ class MessagesView(QWidget):
                 note = STATE_TEXT.get(message.state, message.state)
                 if message.state == "failed":
                     note += f": {escape(message.error)} <a href='retry:{escape(message.message_id)}'>Try again</a>"
+                elif message.state == "held":
+                    note += f": {escape(message.error)}"
                 note = f"<br><small style='color:gray'>{note}</small>"
             colour = "#2a6fb0" if outgoing else "#3a8a3a"
             blocks.append(
@@ -194,9 +206,26 @@ class MessagesView(QWidget):
         self.thread.verticalScrollBar().setValue(self.thread.verticalScrollBar().maximum())
 
     def _link_clicked(self, url) -> None:
-        target = url.toString()
+        target = url.toString() if hasattr(url, "toString") else str(url)
         if target.startswith("retry:"):
             self.service.retry(target.removeprefix("retry:"))
+        elif target.startswith("confirm:"):
+            self.confirm_keys(target.removeprefix("confirm:"))
+
+    def confirm_keys(self, call: str) -> None:
+        contact = self.service.store.contact(call)
+        if contact is None:
+            return
+        code = fingerprint(contact.sign_key, contact.box_key)
+        answer = QMessageBox.question(
+            self, "Confirm new station code",
+            f"{call}'s keys changed. That happens when they move to a new computer, but also if someone "
+            f"controlling the server swapped them to read {call}'s messages.\n\n"
+            f"Ask {call} to read you the station code shown in their S2 Watch (Configuration → S2 Watch "
+            f"Network…), by radio or phone. Is it\n\n    {code}\n\n?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer == QMessageBox.StandardButton.Yes:
+            self.service.confirm_keys(call)
 
     def _conversation_menu(self, position) -> None:
         item = self.conversations.itemAt(position)

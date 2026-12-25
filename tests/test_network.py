@@ -128,7 +128,7 @@ def test_joining_is_approved_by_the_administrator(server: str) -> None:
     request = admin.overview()["requests"][0]
     assert request["call"] == "K7ABC" and request["note"] == "MR08 net control"
     assert fingerprint(request["sign_key"], request["box_key"]) == member.identity.code   # compared aloud
-    admin.decide("K7ABC", "approve")
+    admin.decide("K7ABC", "approve", request["sign_key"])
     assert member.status()["status"] == "approved"
     with pytest.raises(NetworkError, match="Only the network's administrator"):
         member.overview()
@@ -137,6 +137,7 @@ def test_joining_is_approved_by_the_administrator(server: str) -> None:
     impostor = NetworkClient(server, Identity.create("K7ABC"))
     assert impostor.join()["key_change"] is True
     assert member.status()["status"] == "approved"
+    assert member.status()["key_change_requested"] is True          # the real member is told
     admin.decide("K7ABC", "refuse")
     with pytest.raises(NetworkError) as unknown:
         impostor.status()
@@ -166,7 +167,7 @@ def _approved_pair(server: str):
     admin.join(setup_code="first-admin")
     member = NetworkClient(server, Identity.create("K7ABC"))
     member.join()
-    admin.decide("K7ABC", "approve")
+    admin.decide("K7ABC", "approve", member.identity.sign_key)
     return admin, member
 
 
@@ -263,7 +264,7 @@ def test_the_service_joins_sends_and_reports_its_state(server: str, tmp_path: Pa
     member.request_join("Al", "", "", lambda result, error: None)
     _wait(lambda: member.state.phase == "pending")
     decided = []
-    admin.admin(lambda client: client.decide("K7ABC", "approve"), lambda result, error: decided.append(error))
+    admin.admin(lambda client: client.decide("K7ABC", "approve", member.identity().sign_key), lambda result, error: decided.append(error))
     _wait(lambda: decided == [None])
     member.sync_now(refresh_members=True)
     _wait(lambda: member.state.phase == "approved" and member.store.member("N1ROG") is not None)
@@ -277,3 +278,106 @@ def test_the_service_joins_sends_and_reports_its_state(server: str, tmp_path: Pa
     _wait(lambda: member.store.thread("N1ROG")[-1].state == "delivered")
     for service in services.values():
         service.shutdown()
+
+
+class _From:
+    """Requests sent as if from another internet address (Cloudflare's CF-Connecting-IP)."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.address = ""
+        inner = urllib.request.urlopen
+
+        def urlopen(request, *args, **kwargs):
+            if self.address and isinstance(request, urllib.request.Request):
+                request.add_header("CF-Connecting-IP", self.address)
+            return inner(request, *args, **kwargs)
+
+        monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+
+
+def test_only_the_keys_the_administrator_compared_are_approved(server: str) -> None:
+    admin = NetworkClient(server, Identity.create("N1ROG"))
+    admin.join(setup_code="first-admin")
+    member = NetworkClient(server, Identity.create("K7ABC"))
+    member.join()
+    compared = admin.overview()["requests"][0]["sign_key"]       # read aloud: matches the member's code
+    impostor = NetworkClient(server, Identity.create("K7ABC"))
+    impostor.join()                                              # asks again, in the meantime
+    with pytest.raises(NetworkError) as changed:
+        admin.decide("K7ABC", "approve", compared)
+    assert changed.value.code == "changed"
+    with pytest.raises(NetworkError):
+        admin.decide("K7ABC", "approve")                         # without the keys: refused too
+    with pytest.raises(NetworkError):
+        impostor.members()
+    # The same for a member's new computer.
+    member.join()
+    admin.decide("K7ABC", "approve", member.identity.sign_key)
+    NetworkClient(server, Identity.create("K7ABC")).join()       # someone asks for new keys in K7ABC's name
+    with pytest.raises(NetworkError) as stale:
+        admin.decide("K7ABC", "approve", member.identity.sign_key)
+    assert stale.value.code == "changed"
+    assert member.status()["status"] == "approved"
+
+
+def test_one_address_can_t_fill_the_waiting_list(server: str, monkeypatch) -> None:
+    sender = _From(monkeypatch)
+    admin = NetworkClient(server, Identity.create("N1ROG"))
+    admin.join(setup_code="first-admin")
+    sender.address = "203.0.113.7"
+    for call in ("W1AAA", "W1AAB", "W1AAC"):
+        NetworkClient(server, Identity.create(call)).join()
+    with pytest.raises(NetworkError) as busy:
+        NetworkClient(server, Identity.create("W1AAD")).join()
+    assert busy.value.code == "busy"
+    sender.address = "2001:db8:1:2:aaaa::1"                    # IPv6 counts by its /64
+    for call in ("W2AAA", "W2AAB", "W2AAC"):
+        NetworkClient(server, Identity.create(call)).join()
+    sender.address = "2001:db8:1:2:bbbb::9"
+    with pytest.raises(NetworkError):
+        NetworkClient(server, Identity.create("W2AAD")).join()
+    sender.address = "198.51.100.20"                             # a real member elsewhere still gets in
+    assert NetworkClient(server, Identity.create("K7ABC")).join()["status"] == "pending"
+    # The administrator clears the flood in one go; the address may ask again.
+    waiting = [request["call"] for request in admin.overview()["requests"]]
+    flood = [call for call in waiting if call != "K7ABC"]
+    assert admin.refuse_many(flood)["refused"] == 6
+    assert [request["call"] for request in admin.overview()["requests"]] == ["K7ABC"]
+    sender.address = "203.0.113.7"
+    assert NetworkClient(server, Identity.create("W1AAD")).join()["status"] == "pending"
+
+
+def test_a_contact_s_new_keys_hold_messages_until_confirmed(server: str, tmp_path: Path) -> None:
+    admin, member = _approved_pair(server)
+    admin.identity.save(tmp_path / "keys.json")
+    config = SyncConfig(server, tmp_path / "keys.json", tmp_path / "s2.db", True, True)
+    sync(config)
+    store = NetworkStore(tmp_path / "s2.db")
+    assert not store.contact("K7ABC").held                     # first seen: approved by the administrator
+    # K7ABC's keys change on the server (a new computer, or someone swapping them).
+    moved = NetworkClient(server, Identity.create("K7ABC"))
+    moved.join()
+    admin.decide("K7ABC", "approve", moved.identity.sign_key)
+    store.add_outgoing("66666666-ffff", "N1ROG", "K7ABC", {"kind": "text", "text": "for K7ABC only"})
+    sync(config)
+    assert store.contact("K7ABC").held
+    message = store.message("66666666-ffff")
+    assert message.state == "held" and "station code" in message.error
+    assert store.confirm_keys("K7ABC") == 1                    # compared by radio
+    assert sync(config).sent == 1
+    store.close()
+
+
+def test_a_message_resent_under_another_id_isn_t_accepted(server: str, tmp_path: Path) -> None:
+    admin, member = _approved_pair(server)
+    envelope = seal(member.identity, "77777777-aaaa", int(time.time()), {"N1ROG": admin.identity.box_key},
+                    {"kind": "text", "text": "once"})
+    member.send("77777777-aaaa", ["N1ROG"], envelope)
+    member.send("88888888-bbbb", ["N1ROG"], envelope)            # the same message again, as a new one
+    admin.identity.save(tmp_path / "keys.json")
+    result = sync(SyncConfig(server, tmp_path / "keys.json", tmp_path / "s2.db", True, True))
+    store = NetworkStore(tmp_path / "s2.db")
+    assert store.message("77777777-aaaa").state == "received"
+    assert store.message("88888888-bbbb").state == "unreadable"
+    assert len([text for _sender, text in result.received if text == "once"]) == 1
+    store.close()

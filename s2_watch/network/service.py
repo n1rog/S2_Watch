@@ -45,6 +45,10 @@ class NetworkState:
     poll_seconds: int = 120
     last_ok: datetime | None = None
     key_change: bool = False
+    key_change_requested: bool = False   # someone asked to replace this computer's keys
+
+    WARNING = ("Someone has asked the administrator to replace this computer's keys in your call sign. If it "
+               "wasn't you (from a new computer), tell the administrator to refuse it.")
 
     @property
     def connected(self) -> bool:
@@ -66,7 +70,8 @@ class NetworkState:
             "revoked": "The administrator revoked this membership.",
             "paused": "The network is paused by its administrator; messages wait until it resumes.",
             "error": "Can't reach the network",
-        }.get(self.phase, self.phase) + (f" {self.message}" if self.message else "")
+        }.get(self.phase, self.phase) + (f" {self.message}" if self.message else "") + \
+            (f" ⚠ {self.WARNING}" if self.key_change_requested and self.phase == "approved" else "")
 
 
 @dataclass
@@ -123,6 +128,10 @@ def _send_queued(client: NetworkClient, store: NetworkStore, identity: Identity,
         if contact is None:
             store.set_state(message.message_id, "failed", f"{message.peer} isn't a member of the network.")
             continue
+        if contact.held:
+            store.hold(message.message_id, f"{message.peer}'s keys changed: compare their new station code "
+                                           "with them, then confirm it.")
+            continue
         envelope = seal(identity, message.message_id, int(message.sent_at.timestamp()),
                         {message.peer: contact.box_key}, message.body)
         try:
@@ -168,6 +177,8 @@ def _collect(client: NetworkClient, store: NetworkStore, identity: Identity, res
             sent = datetime.fromtimestamp(int(item.get("created_at") or time.time()), timezone.utc)
             try:
                 envelope = json.loads(item["envelope"])
+                if str(envelope.get("id", "")) != str(item.get("id")):
+                    raise EnvelopeError("The message's id doesn't match the server's: it may have been replayed.")
                 if str(envelope.get("from", "")).upper() != sender:
                     raise EnvelopeError(f"The message claims to be from {envelope.get('from')}, not {sender}.")
                 sent = datetime.fromtimestamp(int(envelope["sent"]), timezone.utc)
@@ -339,7 +350,7 @@ class NetworkService(QObject):
                 phase = "paused"
             poll = int(status.get("poll_seconds") or 120)
             state = NetworkState(phase, bool(status.get("admin")), result.note, poll, datetime.now(timezone.utc),
-                                 bool(status.get("key_change")))
+                                 bool(status.get("key_change")), bool(status.get("key_change_requested")))
             wait = {"approved": poll if self.messaging else 1800, "pending": 300, "paused": 600}.get(phase, 3600)
             if result.members_refreshed:
                 self._members_at = time.monotonic()
@@ -369,6 +380,12 @@ class NetworkService(QObject):
         self.messages_changed.emit()
         self.sync_now()
         return message_id
+
+    def confirm_keys(self, call: str) -> None:
+        """The user compared ``call``'s new station code with them: send what was held."""
+        self.store.confirm_keys(call)
+        self.messages_changed.emit()
+        self.sync_now()
 
     def retry(self, message_id: str) -> None:
         self.store.retry(message_id)

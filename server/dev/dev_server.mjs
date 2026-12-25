@@ -85,9 +85,13 @@ const server = createServer(async (incoming, outgoing) => {
     outgoing.writeHead(200, { "content-type": "application/json" }).end("{}");
     return;
   }
+  // Cloudflare tells the worker the caller's address in CF-Connecting-IP; here it is the
+  // socket's (S2 Watch's tests may name one, to act as several computers).
+  const headers = { ...incoming.headers };
+  headers["cf-connecting-ip"] = headers["cf-connecting-ip"] || incoming.socket.remoteAddress || "";
   const request = new Request(`http://127.0.0.1:${port}${incoming.url}`, {
     method: incoming.method,
-    headers: incoming.headers,
+    headers,
     body: ["GET", "HEAD"].includes(incoming.method) ? undefined : body,
   });
   const response = await worker.fetch(request, env, { waitUntil() {} });

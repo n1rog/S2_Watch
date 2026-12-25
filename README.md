@@ -410,7 +410,13 @@ it and the **Messages** tab is hidden. A separate switch turns messaging off.
   public halves. The administrator approves each member in **Administer Network…** after
   comparing the member's **station code** (four groups of five digits made from the keys)
   by radio or phone. The administrator joined first with the server's setup code. They can
-  refuse, revoke, restore, and pause the whole network.
+  refuse (one by one or all waiting), revoke, restore, and pause the whole network.
+- **Safeguards (0.67.2).** Approving names the keys the administrator compared, and the
+  server refuses if the request changed since (someone asking again in the member's name).
+  One internet address can leave at most 3 requests waiting (counted by a keyed hash,
+  cleared once decided). A member is warned when someone asks to replace their keys. When
+  a contact's keys change, S2 Watch holds messages to them until the user confirms the new
+  station code. A message whose envelope id differs from the server's is refused (a replay).
 - **Messages.** Direct messages, end to end encrypted: a fresh key per message, sealed for
   the recipient (X25519, HKDF-SHA256, ChaCha20-Poly1305) and signed by the sender. The
   server can't read them and deletes each once collected (30 days at most). Messages written

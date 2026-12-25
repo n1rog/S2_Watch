@@ -24,8 +24,11 @@ once. Members only need its address.
 
 ## Setting it up (once, about 15 minutes)
 
-You need a free Cloudflare account (https://dash.cloudflare.com/sign-up) and Node.js 20 or
-later (https://nodejs.org). Run these from this `server` folder:
+You need a free Cloudflare account (https://dash.cloudflare.com/sign-up) with two-factor
+sign-in turned on (https://developers.cloudflare.com/fundamentals/user-profile/2fa/): whoever
+controls the account controls the network. You also need Node.js 20 or later
+(https://nodejs.org/en/download; Ubuntu's own package is too old). Run these from this
+`server` folder:
 
 1. Sign in to Cloudflare:
 
@@ -61,9 +64,25 @@ later (https://nodejs.org). Run these from this `server` folder:
 
    The setup code works only while the network has no administrator.
 
-7. Give members the address. They request to join from their S2 Watch and read you their
+7. **Export Keys…** in the same window, and keep the file and its passphrase safe. Your keys
+   aren't in S2 Watch's backups.
+
+8. Give members the address. They request to join from their S2 Watch and read you their
    **station code**. Compare it with the code shown in **Administer Network…** before you
-   approve them.
+   approve them. Approve only the keys you compared: if someone asks again in the member's
+   name meanwhile, the server refuses and you compare the new code.
+
+## If the administrator's keys are lost
+
+Without them nobody can approve members. Make yourself administrator again from this folder
+(with your own call sign in place of `N0CALL`):
+
+    npx wrangler d1 execute s2-watch-network --remote --command "DELETE FROM members WHERE call = 'N0CALL'"
+
+If you no longer know the setup code, set a new one with `npx wrangler secret put SETUP_CODE`
+and `npx wrangler deploy`. Then **Request to Join…** with the setup code, as in step 6: it
+works again because the network has no administrator. Members keep their membership. Messages
+waiting for your old keys can't be read and are deleted after 30 days.
 
 ## Updating the server
 
@@ -88,8 +107,8 @@ Then use `http://127.0.0.1:8787` as the server address. S2 Watch's tests use it 
 
 | Table | Holds |
 |---|---|
-| `members` | Call sign, optional name and note, the public halves of the member's keys, status (pending, approved, refused, revoked), last seen |
+| `members` | Call sign, optional name and note, the public halves of the member's keys, status (pending, approved, refused, revoked), last seen; for a request waiting, a keyed hash of the internet address it came from (to limit each address to 3 waiting requests), cleared once decided. Refused requests are forgotten after 30 days |
 | `messages`, `deliveries` | Encrypted messages until each recipient collects them (30 days at most) |
 | `sends` | Each member's messages sent today, for the daily limit |
 | `usage` | The day's estimated use, sampled on about one request in ten |
-| `settings` | Whether the administrator has paused the network |
+| `settings` | Whether the administrator has paused the network; the random key for the address hashes |

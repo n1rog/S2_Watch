@@ -16,6 +16,7 @@ const FREE = { requests: 100000, writes: 100000 };
 const LIMITS = {
   maxMembers: 100,
   maxPending: 50,
+  pendingPerSource: 3,         // requests waiting from one internet address (an IPv6 /64)
   maxEnvelope: 65536,          // bytes: a long message, or an event with its reports
   maxRecipients: 50,
   sendsPerDay: 200,            // per member
@@ -25,6 +26,7 @@ const LIMITS = {
   retentionDays: 30,
   clockSkew: 300,              // seconds a request's time may differ from the server's
   refusedWait: 86400,          // a refused request may be made again a day later
+  refusedKeptDays: 30,         // a refused request is forgotten after this
   stopSendingAt: 0.95,         // of a free limit: keep the rest for collecting and the administrator
 };
 
@@ -142,6 +144,36 @@ function placeholders(count, start = 1) {
 
 // ---------------------------------------------------------------------------- state
 
+// Where a join request came from, as a keyed hash: enough to limit how many requests one
+// address can leave waiting, without keeping the address. Cleared once the request is decided.
+async function requestSource(env, request) {
+  let address = (request.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
+  if (!address) return "";
+  if (address.includes(":")) {
+    // IPv6: one connection usually has a whole /64, so count the /64.
+    const [head] = address.split("::");
+    address = head.split(":").slice(0, 4).join(":") + "::/64";
+  }
+  let salt = await setting(env, "source_salt");
+  if (!salt) {
+    salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    await env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('source_salt', ?1)").bind(salt).run();
+    salt = await setting(env, "source_salt", salt);
+  }
+  return (await sha256Hex(new TextEncoder().encode(`S2SRC1\n${salt}\n${address}`))).slice(0, 32);
+}
+
+async function checkSource(env, source, call) {
+  if (!source) return;
+  const waiting = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM members WHERE request_source = ?1 AND call != ?2 "
+    + "AND (status = 'pending' OR pending_sign_key IS NOT NULL)",
+  ).bind(source, call).first();
+  if (waiting.n >= LIMITS.pendingPerSource) {
+    refuse(429, "busy", "Too many requests are waiting from this internet address; try again once they are decided.");
+  }
+}
+
 async function setting(env, key, fallback = "") {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?1").bind(key).first();
   return row ? row.value : fallback;
@@ -220,7 +252,7 @@ async function noteSeen(env, member, context) {
 
 // ---------------------------------------------------------------------------- member requests
 
-async function join(env, auth, data, context) {
+async function join(env, auth, data, context, request) {
   if (String(data.call || "").toUpperCase() !== auth.call) refuse(400, "bad_request", "The call sign doesn't match.");
   if (!isKey(data.sign_key) || !isKey(data.box_key)) refuse(400, "bad_request", "Keys are missing.");
   if (!await auth.check(data.sign_key)) refuse(401, "bad_signature", "The request isn't signed by these keys.");
@@ -229,6 +261,10 @@ async function join(env, auth, data, context) {
   const setupCode = typeof data.setup_code === "string" ? data.setup_code.trim() : "";
   const time = now();
   const existing = await env.DB.prepare("SELECT * FROM members WHERE call = ?1").bind(auth.call).first();
+  const unchanged = existing && existing.status === "approved"
+    && (existing.sign_key === data.sign_key || existing.pending_sign_key === data.sign_key);
+  const source = setupCode || unchanged ? "" : await requestSource(env, request);
+  if (!setupCode && !unchanged) await checkSource(env, source, auth.call);
 
   if (!existing) {
     const admins = await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE admin = 1").first();
@@ -248,9 +284,9 @@ async function join(env, auth, data, context) {
     const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE status = 'pending'").first();
     if (pending.n >= LIMITS.maxPending) refuse(429, "busy", "Too many requests are waiting; try again later.");
     await env.DB.prepare(
-      "INSERT INTO members (call, name, note, sign_key, box_key, status, requested_at) "
-      + "VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6)",
-    ).bind(auth.call, name, note, data.sign_key, data.box_key, time).run();
+      "INSERT INTO members (call, name, note, sign_key, box_key, status, requested_at, request_source) "
+      + "VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?7)",
+    ).bind(auth.call, name, note, data.sign_key, data.box_key, time, source).run();
     context.written += 1;
     return { status: "pending" };
   }
@@ -268,15 +304,16 @@ async function join(env, auth, data, context) {
     // A member on a new computer: the administrator approves the new keys.
     if (existing.pending_sign_key === data.sign_key) return { status: "pending", key_change: true };
     await env.DB.prepare(
-      "UPDATE members SET pending_sign_key = ?2, pending_box_key = ?3, requested_at = ?4, note = ?5 WHERE call = ?1",
-    ).bind(auth.call, data.sign_key, data.box_key, time, note).run();
+      "UPDATE members SET pending_sign_key = ?2, pending_box_key = ?3, requested_at = ?4, note = ?5, "
+      + "request_source = ?6 WHERE call = ?1",
+    ).bind(auth.call, data.sign_key, data.box_key, time, note, source).run();
     context.written += 1;
     return { status: "pending", key_change: true };
   }
   await env.DB.prepare(
     "UPDATE members SET sign_key = ?2, box_key = ?3, name = ?4, note = ?5, status = 'pending', "
-    + "requested_at = ?6, decided_at = NULL WHERE call = ?1",
-  ).bind(auth.call, data.sign_key, data.box_key, name, note, time).run();
+    + "requested_at = ?6, decided_at = NULL, request_source = ?7 WHERE call = ?1",
+  ).bind(auth.call, data.sign_key, data.box_key, name, note, time, source).run();
   context.written += 1;
   return { status: "pending" };
 }
@@ -288,6 +325,8 @@ async function status(env, found) {
     call: found.member.call,
     status: keyChange ? "pending" : found.member.status,
     key_change: keyChange,
+    // Someone asked to replace this member's keys (a new computer, or someone else in their name).
+    key_change_requested: !keyChange && !!found.member.pending_sign_key,
     admin: !keyChange && !!found.member.admin && found.member.status === "approved",
     paused: await setting(env, "paused") === "1",
     poll_seconds: pollSeconds(usage),
@@ -437,22 +476,34 @@ async function decide(env, admin, data, context) {
   const member = await env.DB.prepare("SELECT * FROM members WHERE call = ?1").bind(call).first();
   if (!member) refuse(404, "not_found", `${call} isn't on the list.`);
   if (call === admin.call && action !== "approve") refuse(400, "self", "The administrator can't change their own membership.");
+  if (action === "approve") {
+    // Approve exactly the keys the administrator compared: a request made again in the
+    // meantime (by someone else, in the member's name) replaces them, and isn't approved.
+    const shown = member.pending_sign_key || (member.status === "pending" ? member.sign_key : null);
+    if (shown && data.sign_key !== shown) {
+      refuse(409, "changed", `${call}'s request changed since you looked at it. Refresh, and compare the new `
+        + "station code with them before approving.");
+    }
+  }
   const time = now();
   let statement;
   if (action === "approve" && member.pending_sign_key) {
     statement = env.DB.prepare("UPDATE members SET sign_key = pending_sign_key, box_key = pending_box_key, "
-      + "pending_sign_key = NULL, pending_box_key = NULL, decided_at = ?2 WHERE call = ?1").bind(call, time);
+      + "pending_sign_key = NULL, pending_box_key = NULL, request_source = NULL, decided_at = ?2 WHERE call = ?1")
+      .bind(call, time);
   } else if (action === "approve" && member.status === "pending") {
     const approved = await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE status = 'approved'").first();
     if (approved.n >= LIMITS.maxMembers) {
       refuse(409, "full", `The network has its ${LIMITS.maxMembers} members, the most the free plan is sized for.`);
     }
-    statement = env.DB.prepare("UPDATE members SET status = 'approved', decided_at = ?2 WHERE call = ?1").bind(call, time);
+    statement = env.DB.prepare("UPDATE members SET status = 'approved', request_source = NULL, decided_at = ?2 "
+      + "WHERE call = ?1").bind(call, time);
   } else if (action === "refuse" && member.pending_sign_key) {
-    statement = env.DB.prepare("UPDATE members SET pending_sign_key = NULL, pending_box_key = NULL WHERE call = ?1")
-      .bind(call);
+    statement = env.DB.prepare("UPDATE members SET pending_sign_key = NULL, pending_box_key = NULL, "
+      + "request_source = NULL WHERE call = ?1").bind(call);
   } else if (action === "refuse" && member.status === "pending") {
-    statement = env.DB.prepare("UPDATE members SET status = 'refused', decided_at = ?2 WHERE call = ?1").bind(call, time);
+    statement = env.DB.prepare("UPDATE members SET status = 'refused', request_source = NULL, decided_at = ?2 "
+      + "WHERE call = ?1").bind(call, time);
   } else if (action === "revoke" && member.status === "approved") {
     statement = env.DB.prepare("UPDATE members SET status = 'revoked', pending_sign_key = NULL, "
       + "pending_box_key = NULL, decided_at = ?2 WHERE call = ?1").bind(call, time);
@@ -467,6 +518,23 @@ async function decide(env, admin, data, context) {
   await statement.run();
   context.written += 1;
   return { call, action };
+}
+
+// Refuse many requests at once (a flood of made-up ones): those the administrator listed and
+// still waiting. New members become refused; requests for new keys are dropped.
+async function refuseMany(env, admin, data, context) {
+  const calls = callList(data.calls, LIMITS.maxPending + LIMITS.maxMembers).filter((call) => call !== admin.call);
+  if (!calls.length) return { refused: 0 };
+  const marks = placeholders(calls.length, 2);
+  const results = await env.DB.batch([
+    env.DB.prepare(`UPDATE members SET status = 'refused', request_source = NULL, decided_at = ?1 `
+      + `WHERE status = 'pending' AND call IN (${marks})`).bind(now(), ...calls),
+    env.DB.prepare(`UPDATE members SET pending_sign_key = NULL, pending_box_key = NULL, request_source = NULL `
+      + `WHERE pending_sign_key IS NOT NULL AND call IN (${placeholders(calls.length)})`).bind(...calls),
+  ]);
+  const refused = results.reduce((sum, result) => sum + (result.meta.changes || 0), 0);
+  context.written += refused;
+  return { refused };
 }
 
 async function pause(env, data, context) {
@@ -487,13 +555,15 @@ async function cleanup(env) {
     env.DB.prepare("DELETE FROM deliveries WHERE message_id NOT IN (SELECT id FROM messages)"),
     env.DB.prepare("DELETE FROM sends WHERE day < ?1").bind(today(now() - 2 * 86400)),
     env.DB.prepare("DELETE FROM usage WHERE day < ?1").bind(today(now() - 40 * 86400)),
+    env.DB.prepare("DELETE FROM members WHERE status = 'refused' AND decided_at < ?1")
+      .bind(now() - LIMITS.refusedKeptDays * 86400),
   ]);
 }
 
 // ---------------------------------------------------------------------------- routing
 
 const ROUTES = {
-  "POST /v1/join": async (env, auth, data, context) => join(env, auth, data, context),
+  "POST /v1/join": async (env, auth, data, context, request) => join(env, auth, data, context, request),
   "GET /v1/status": async (env, auth) => status(env, await memberOf(env, auth)),
   "GET /v1/members": async (env, auth, data, context) => {
     const member = requireMember(await memberOf(env, auth));
@@ -529,6 +599,8 @@ const ROUTES = {
   },
   "POST /v1/admin/decide": async (env, auth, data, context) =>
     decide(env, requireAdmin(await memberOf(env, auth)), data, context),
+  "POST /v1/admin/refuse-many": async (env, auth, data, context) =>
+    refuseMany(env, requireAdmin(await memberOf(env, auth)), data, context),
   "POST /v1/admin/pause": async (env, auth, data, context) => {
     requireAdmin(await memberOf(env, auth));
     return pause(env, data, context);
@@ -550,7 +622,7 @@ async function handle(request, env) {
   try {
     const auth = await authenticate(request, url, body);
     const data = request.method === "POST" ? parseBody(body) : {};
-    const result = await route(env, auth, data, context);
+    const result = await route(env, auth, data, context, request);
     await track(env, context.written);
     return json(result);
   } catch (error) {
