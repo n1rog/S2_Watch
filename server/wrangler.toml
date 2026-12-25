@@ -1,0 +1,14 @@
+# S2 Watch network server on Cloudflare's free plan. See README.md for the steps.
+name = "s2-watch-network"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Deletes messages collected by everyone or older than 30 days, once a day (03:17 UTC).
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "s2-watch-network"
+# Replace with the id 'npx wrangler d1 create s2-watch-network' prints.
+database_id = "REPLACE-WITH-YOUR-DATABASE-ID"

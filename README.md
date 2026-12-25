@@ -57,6 +57,8 @@ Settings, watch forms, reports, labels and history live in one SQLite file
 it to a `backups` folder beside it and keeps the last 14 copies. Use
 **Configuration → Back Up Now** for an extra copy and **Open Backups Folder** to
 find them. To restore, quit S2 Watch and copy a backup over `s2_watch.db`.
+The S2 Watch network's keys are in `network_identity.json` beside it and aren't in the
+backups; **Export Keys…** saves a passphrase-protected copy.
 
 At launch the Newsworthiness table and map are rebuilt from the saved reports in
 the watch period, so reports, labels and notes don't depend on a feeder still
@@ -390,6 +392,36 @@ The Radio tab's Via column shows it (*Commstat (server), MagCommstat (IC-705) ·
 **Heard on air** lists only what your own rig heard, and an event's report says *heard on air*
 or *not heard on air (network only)*. JS8Call, JS8SuperSpotter and VarAC are always on the
 air, APRS comes from APRS-IS; OSINT feeds are never labelled (`s2_watch/delivery.py`).
+
+## The S2 Watch network and messages
+
+S2 Watch's own network for messages between S2 Watch users (0.67.0). It doesn't depend on
+Commstat, MagCommstat or any other program's servers: the administrator runs a small server
+on Cloudflare's free plan (`server/`, set up as in `server/README.md`). It is **off** until
+turned on under **Configuration → S2 Watch Network…**. While it's off S2 Watch never contacts
+it and the **Messages** tab is hidden. A separate switch turns messaging off.
+
+- **Joining.** Each computer makes its own Ed25519 (signing) and X25519 (encryption) keys,
+  kept in `network_identity.json` beside the database. **Request to Join…** sends their
+  public halves. The administrator approves each member in **Administer Network…** after
+  comparing the member's **station code** (four groups of five digits made from the keys)
+  by radio or phone. The administrator joined first with the server's setup code. They can
+  refuse, revoke, restore, and pause the whole network.
+- **Messages.** Direct messages, end to end encrypted: a fresh key per message, sealed for
+  the recipient (X25519, HKDF-SHA256, ChaCha20-Poly1305) and signed by the sender. The
+  server can't read them and deletes each once collected (30 days at most). Messages written
+  offline or while the network is paused wait and go later. Each shows *waiting to send*,
+  *sent*, *delivered* or *not sent* (with **Try again**).
+- **Free of charge.** Only Workers and D1 on the free plan, which stop at their daily limits
+  instead of billing. The server samples its own use and tells S2 Watch to check in every
+  2, 5 or 10 minutes as the limits come closer. It stops new messages at 95%. A message is
+  at most 64 KB, each member can send 200 a day, and the network holds 100 members.
+- **Code.** `s2_watch/network/` (keys, envelopes, client, local store, background service),
+  `s2_watch/ui/messages_view.py`, `s2_watch/ui/network_dialog.py`, the server in
+  `server/src/worker.js`. `tests/test_network.py` runs the real server code under Node with
+  SQLite in place of D1 (skipped without Node 22.13+; `S2_NODE` names it).
+
+Groups and sending events and reports come in the next release.
 
 ## Needs Review
 

@@ -136,10 +136,12 @@ def test_the_radio_operator_layout_and_radio_only(main_window) -> None:
     names = [window.tabs.widget(index).objectName() for index in range(window.tabs.count())]
     window.radio_layout_action.setChecked(True)
     hidden = {names[index] for index in range(window.tabs.count()) if not window.tabs.isTabVisible(index)}
-    assert hidden == {"History", "Possible Misses", "Reports", "Metrics"}
+    # Messages is hidden while the S2 Watch network is off (0.67.0), whatever the layout.
+    assert hidden == {"History", "Possible Misses", "Reports", "Metrics", "Messages"}
     assert window.store.get_setting("ui.radio_layout") == "1"
     window.radio_layout_action.setChecked(False)
-    assert all(window.tabs.isTabVisible(index) for index in range(window.tabs.count()))
+    assert all(window.tabs.isTabVisible(index) for index in range(window.tabs.count())
+               if names[index] != "Messages")
     news = Message("OSINT", "A news story about a fire", NOW, fields={"type": "NEWS"})
     radio = qst("Commstat", 1)
     window.analysis.setSortingEnabled(False)

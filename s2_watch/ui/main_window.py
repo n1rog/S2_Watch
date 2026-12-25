@@ -25,6 +25,9 @@ from s2_watch.followup import FollowUpFacts
 from s2_watch.ui.reports_view import ReportsView
 from s2_watch.ui.review_view import ReviewView
 from s2_watch.ui.radio_view import RadioView, watch_start
+from s2_watch.ui.messages_view import MessagesView
+from s2_watch.ui.network_dialog import NetworkDialog
+from s2_watch.network.service import NetworkService
 from s2_watch.radio_traffic import enrich, recipient_of, sender_of
 from s2_watch.ui.message_window import MessageWindow, flmsg_folder
 from s2_watch.review import exercise_groups, review_items
@@ -351,7 +354,7 @@ class MainWindow(QMainWindow):
         self.map_view._bridge.event_requested.connect(self.select_analysis_message)
         self.map_view._bridge.reports_requested.connect(self.show_marker_reports)
         self._message_reports: dict[str, int] = {}     # a map marker's message -> its report
-        self._alert_target: tuple[str, int | None] = ("", None)   # what clicking the latest alert opens
+        self._alert_target: tuple[str, int | str | None] = ("", None)   # what clicking the latest alert opens
         self.map_application_filters: dict[str, QCheckBox] = {}
         self.map_category_filters: dict[str, QCheckBox] = {}
         map_filter_layout = QVBoxLayout()
@@ -622,6 +625,10 @@ class MainWindow(QMainWindow):
         coverage_action = configuration_menu.addAction("Coverage…")
         coverage_action.setToolTip("The parts of the world S2 Watch reports from (tick several, then OK)")
         coverage_action.triggered.connect(self.choose_coverage)
+        network_action = configuration_menu.addAction("S2 Watch Network…")
+        network_action.setToolTip("Messages between S2 Watch users over S2 Watch's own network (off until you turn "
+                                  "it on)")
+        network_action.triggered.connect(self.open_network_dialog)
         self.exercise_action = configuration_menu.addAction("Exercise in Progress")
         self.exercise_action.setCheckable(True)
         self.exercise_action.setChecked(self.exercise_in_progress())
@@ -947,7 +954,22 @@ class MainWindow(QMainWindow):
                              (self.misses_view, "Possible Misses"), (self.reports_view, "Reports"),
                              (self.metrics_view, "Metrics")):
             widget.setObjectName(name)
+        # Messages: S2 Watch's own network, between its users. Shown while the network is on.
+        self.network = NetworkService(self.database_path, self.store.get_setting, self.store.set_setting,
+                                      lambda: self.store.get_setting("operator.callsign", ""), self)
+        self._network_dialog = None
+        self.messages_view = MessagesView(self.network, self.format_display_time)
+        self.messages_view.setObjectName("Messages")
+        self.messages_view.settings_requested.connect(self.open_network_dialog)
+        self.messages_view.unread_changed.connect(
+            lambda count: tabs.setTabText(tabs.indexOf(self.messages_view),
+                                          f"Messages ({count})" if count else "Messages"))
+        tabs.addTab(self.messages_view, "Messages")
+        self.network.state_changed.connect(lambda _state: self.update_messages_tab())
+        self.network.arrived.connect(self.network_messages_arrived)
         self.tabs = tabs
+        self.update_messages_tab()
+        QTimer.singleShot(3000, self.network.start)
         self.set_radio_layout(self.radio_layout_action.isChecked())
         # The tab open last time, by name (Needs Review first time, and after 0.57.0's new tabs).
         saved_tab = self.store.get_setting("ui.tab.name", "Needs Review")
@@ -2926,11 +2948,39 @@ class MainWindow(QMainWindow):
         self.tray.showMessage(f"S2 Watch: {len(alerts)} newsworthy messages", f"{text}\n(Click to review them.)",
                               icon, 10000)
 
+    # -- the S2 Watch network ----------------------------------------------------------------
+
+    def open_network_dialog(self) -> None:
+        if self._network_dialog is None:
+            self._network_dialog = NetworkDialog(self.network, self.format_display_time, self)
+        self._network_dialog.show()
+        self._network_dialog.raise_()
+        self._network_dialog.activateWindow()
+
+    def update_messages_tab(self) -> None:
+        """The Messages tab shows while the network and its messages are switched on."""
+        index = self.tabs.indexOf(self.messages_view)
+        self.tabs.setTabVisible(index, self.network.enabled and self.network.messaging)
+
+    def network_messages_arrived(self, arrived: list) -> None:
+        senders = sorted({sender for sender, _text in arrived})
+        text = f"New message from {', '.join(senders)}" if len(arrived) == 1 else \
+            f"{len(arrived)} new messages from {', '.join(senders)}"
+        self.notify(text, 15000)
+        reading = self.isActiveWindow() and self.tabs.currentWidget() is self.messages_view
+        if not reading and self.tray.isVisible():
+            self._alert_target = ("messages", senders[0])
+            preview = arrived[-1][1].replace("\n", " ")
+            self.tray.showMessage(text, preview[:200], QSystemTrayIcon.MessageIcon.Information, 15000)
+
     def alert_clicked(self) -> None:
         """The latest desktop alert was clicked: bring S2 Watch forward on what it was about."""
         self.show_from_tray()
         kind, value = self._alert_target
-        if kind == "event" and value is not None:
+        if kind == "messages":
+            self.tabs.setCurrentWidget(self.messages_view)
+            self.messages_view.open_conversation(value)
+        elif kind == "event" and value is not None:
             self.open_event(value)
         elif kind == "report" and value is not None:
             self.show_reports([value])
@@ -3190,6 +3240,7 @@ class MainWindow(QMainWindow):
         self._worker_thread.quit()
         self._worker_thread.wait(5000)
         self.missed_scanner.stop()
+        self.network.shutdown()
         self.tray.hide()
         self.store.close()
         event.accept()

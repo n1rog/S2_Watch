@@ -1,0 +1,75 @@
+<h1>The S2 Watch network and messages</h1>
+<p>S2 Watch's own network lets S2 Watch users send each other messages. It doesn't depend on Commstat, MagCommstat
+or any other program's servers: it runs on a small server your network's administrator sets up on Cloudflare's free
+plan. It costs nothing, and S2 Watch works fully without it.</p>
+
+<h2>Turning it on</h2>
+<p>The network is <b>off</b> until you turn it on: S2 Watch doesn't contact it, and the <b>Messages</b> tab is hidden.
+Open <b>Configuration → S2 Watch Network…</b>:</p>
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Connect to the S2 Watch network</td><td>On: S2 Watch checks in with the server. Off: it never contacts it. Your
+keys and messages stay on this computer either way</td></tr>
+<tr><td>Messages</td><td>The Messages tab, and sending and collecting messages</td></tr>
+<tr><td>Server address</td><td>From your administrator, e.g. <code>https://s2-watch-network.example.workers.dev</code></td></tr>
+<tr><td>Call sign</td><td>Your call sign from <b>Configuration → Sources</b>; set it first</td></tr>
+<tr><td>Station code</td><td>Four groups of five digits made from this computer's keys (below)</td></tr>
+</table>
+
+<h2>Joining</h2>
+<p>Click <b>Request to Join…</b>, add your name and a note for the administrator if you like, and send. S2 Watch makes
+this computer's keys and sends the request. Then tell the administrator your <b>station code</b>, by radio or phone:
+anyone could send a request in your name, but only your computer has your code. Once approved, the status says
+<i>Connected</i> and the Messages tab fills with the member list.</p>
+<p>A new computer, or a reinstall without your keys, sends a new request with new keys; the administrator approves it
+as <i>new computer for a member</i>, and your old computer stops working. To move to a new computer without that,
+use <b>Export Keys…</b> on the old one (a file protected by a passphrase) and <b>Import Keys…</b> on the new one. Keep
+that file and its passphrase safe: anyone with both can send messages as you.</p>
+
+<h2>The Messages tab</h2>
+<p>Your conversations are on the left (unread ones in bold, with a count), the messages on the right. <b>New
+Message…</b> picks a member; write, then <b>Send</b> or Ctrl+Enter. Under each message you sent:</p>
+<table>
+<tr><th>It says</th><th>Means</th></tr>
+<tr><td>waiting to send</td><td>Kept on this computer until the server can be reached (offline, or the network paused)</td></tr>
+<tr><td>sent, not collected yet</td><td>On the server, waiting for the recipient's S2 Watch to collect it</td></tr>
+<tr><td>delivered</td><td>Collected by the recipient, and deleted from the server</td></tr>
+<tr><td>not sent</td><td>Refused (for example, not a member); <b>Try again</b> resends it</td></tr>
+<tr><td>not collected within 30 days</td><td>The server deletes messages nobody collected after 30 days</td></tr>
+</table>
+<p>A new message shows in the status bar and, when you are elsewhere, as a desktop alert; clicking it opens the
+conversation. Right-click a conversation to delete it from this computer. The header shows the member's station code,
+and says so if their keys changed (a new computer, approved by the administrator).</p>
+
+<h2>Privacy and safety</h2>
+<ul>
+<li><b>End-to-end encrypted.</b> Each message is encrypted on your computer for its recipient and signed with your key.
+The server, Cloudflare and the administrator can't read it, and the recipient knows it came, unaltered, from you. The
+server does see who sent a message to whom, and when.</li>
+<li><b>No passwords.</b> Every request is signed with this computer's key, which never leaves it (it is kept in
+<code>network_identity.json</code> beside the database, readable only by you). The administrator approves each member
+and can revoke anyone.</li>
+<li><b>Your copies</b> are kept on this computer in plain text, like the rest of S2 Watch's data. The server deletes each
+message once it is collected.</li>
+<li>Internet messages never go on the air, so amateur radio's rule against encryption doesn't apply to them.</li>
+</ul>
+
+<h2>Free of charge</h2>
+<p>The server uses only Cloudflare's free plan, which never bills: at a daily limit it stops answering until 00:00 UTC.
+S2 Watch checks in every 2 minutes, less often (5 or 10) as the day's use nears the limits; a message is at most 64 KB,
+each member can send 200 a day, and the network holds 100 members. If a limit is reached, messages wait on your
+computer and go once the server answers again.</p>
+
+<h2>Administering the network</h2>
+<p>The administrator is whoever set up the server; they joined with its <b>setup code</b>. Setting up the server is in
+<code>server/README.md</code> in S2 Watch's source. In <b>Configuration → S2 Watch Network… → Administer
+Network…</b>:</p>
+<ul>
+<li><b>Requests waiting</b>: compare each station code with the member, then <b>Approve</b> or <b>Refuse</b>. A refused
+request can be made again a day later.</li>
+<li><b>Members</b>: <b>Revoke</b> stops a member at once; <b>Restore</b> undoes it; <b>Remove from List</b> lets a refused or
+revoked call sign ask again.</li>
+<li><b>Pause the network for everyone</b>: members' messages wait on their computers until you resume it.</li>
+<li>The day's estimated use against the free limits, and how many messages are waiting to be collected.</li>
+</ul>
+<p>Never switch the Cloudflare account to the paid Workers plan: that is the only way the network could ever cost money.</p>
