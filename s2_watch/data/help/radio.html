@@ -87,12 +87,17 @@ file and offers the same QSL. S2 Watch never sends it.</li>
 
 <h2>How SitReps and StatReps are read</h2>
 <p>A FLMSG custom form arrives as numbered fields (<code>L03,R</code>). S2 Watch reads each by its label and choices from
-the form itself, using <b>only the newest version of each form</b>: the one S2 Watch carries (MAGNET SitRep, StatRep and
-General 1.1.1; AmRRON SitRep, StatRep 5.1, SpotRep and Blank form; AMCON Blank), or a newer one in FLMSG's
-<code>~/.nbems/CUSTOM</code> folder. Older versions number their fields the same way, and the short codes they sent are
-understood: <code>R</code> Routine, <code>T</code> Trusted, <code>TM</code> Trusted / Medium, <code>G</code> Green,
-<code>06</code> MR06. A message whose fields don't fit the newest version (MAGNET StatRep 1.1.0 had no Event Type, so its
-fields are numbered differently) shows its fields by number rather than under the wrong labels.</p>
+the form itself, using <b>the version of the form the message was sent with</b>. Stations use old and new versions side
+by side, and versions don't always number their fields the same way: MAGNET's 1.1.2 StatRep and General form dropped
+Precedence, so the field after Date/Time is Precedence in a 1.1.1 StatRep and To in a 1.1.2 one. S2 Watch carries every
+version it knows (MAGNET SitRep 0.9 to 1.1.2, StatRep 1 to 1.1.2 and General 1.0.0 to 1.1.2; AmRRON SitRep, StatRep 5.00
+and 5.1, SpotRep and Blank form; AMCON Blank) and also reads the forms in FLMSG's <code>~/.nbems/CUSTOM</code> folder and its
+<code>Archive</code> folder, so a version installed there is understood too.</p>
+<p>A version S2 Watch doesn't have is read with the nearest one whose fields fit the message (a 1.1.5 SitRep with 1.1.2). If
+none fits, its fields are shown by number rather than under the wrong labels. Short codes from older forms are understood:
+<code>R</code> Routine, <code>T</code> Trusted, <code>TM</code> Trusted / Medium, <code>G</code> Green, <code>06</code> MR06.
+1.1.2's precedence choices ("PP – Priority (ahead of routine, same day)") are shown simply as Priority, and Priority,
+Immediate and Flash still mark the report urgent.</p>
 <p>Commstat, MagCommstat and JS8Call StatReps bring their 12 conditions (Map, Power, Water, Medical, Comms, Travel,
 Internet, Fuel, Food, Crime, Civil, Political; Commstat's 1 Green, 2 Yellow, 3 Red, 4 Unknown).</p>
 

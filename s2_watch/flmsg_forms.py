@@ -4,10 +4,12 @@ by their fields' labels instead of as ``L01,…`` lines.
 A custom form arrives as ``CUSTOM_FORM,magnet_sitrep_V1.1.1.html`` followed by one
 ``Lnn,value`` line per field. What ``L03`` means is in the form's HTML: its label ("3. Message
 Precedence") and, for a list, its choices (AmRRON sends ``R`` for Routine; a StatRep's empty
-value is Green). Only the newest version of each form is used: S2 Watch carries the newest
-it knows (``data/flmsg_forms.json``, made by ``tools/make_flmsg_forms.py``), and a newer one
-in FLMSG's ``~/.nbems/CUSTOM`` folder takes its place. Older versions of a form number their
-fields the same way, so their messages are read with the newest.
+value is Green). Stations use old and new versions of a form side by side, and versions number
+their fields differently (MAGNET's 1.1.2 StatRep and General dropped Precedence, so 1.1.1's L02
+is 1.1.2's L03), so each message is read with the version it names. S2 Watch carries every
+version it knows (``data/flmsg_forms.json``, made by ``tools/make_flmsg_forms.py``), FLMSG's
+``~/.nbems/CUSTOM`` folder adds the ones installed here, and a version S2 Watch doesn't have is
+read with the nearest one that fits its message.
 """
 
 from __future__ import annotations
@@ -75,11 +77,11 @@ def choose(form_field: FormField, value: str) -> str | None:
     options = form_field.options
     for key, shown in options.items():
         if value == key or value.casefold() == key.casefold() or value.casefold() == shown.casefold():
-            return "" if _UNCHOSEN.match(shown) else shown
+            return "" if _UNCHOSEN.match(shown) else _plain(shown)
     if not value or len(value) > 4:
         return None
     folded = value.casefold()
-    shown_choices = [shown for shown in options.values() if shown and not _UNCHOSEN.match(shown)]
+    shown_choices = [_plain(shown) for shown in options.values() if shown and not _UNCHOSEN.match(shown)]
 
     def initials(shown: str) -> str:
         return "".join(word[0] for word in re.findall(r"[A-Za-z]+", shown)).casefold()
@@ -93,6 +95,16 @@ def choose(form_field: FormField, value: str) -> str | None:
     if len(firsts) == 1:
         return firsts.pop()                  # T: Trusted (/ High, / Medium...)
     return value                             # a code the form doesn't list (TX for Texas): as sent
+
+
+# MAGNET 1.1.2's precedence choices carry their prosign and meaning: "PP – Priority (ahead of
+# routine, same day)" is shown as Priority, like the older forms' choices.
+_PROSIGN_CHOICE = re.compile(r"^[A-Z]{2}\s*[–-]\s*(.+?)\s*\([^)]*\)$")
+
+
+def _plain(shown: str) -> str:
+    found = _PROSIGN_CHOICE.match(shown)
+    return found.group(1) if found else shown
 
 
 @dataclass(frozen=True)
@@ -175,17 +187,30 @@ def _organisation(name: str) -> str:
     return found.group(0) if found else ""
 
 
-def find_definition(file: str, known: dict[str, FormDefinition]) -> FormDefinition | None:
-    """The newest known version of the form ``file`` names: by its family, else by its
-    organisation and kind ("MAGNET Situation Report (SitRep) v1.0.3.html" is a MAGNET SitRep)."""
-    family = form_family(file)[0]
-    if family in known:
-        return known[family]
-    organisation, kind = _organisation(file), form_kind(file)
-    if kind == "FORM" or not organisation:
-        return None
-    return next((definition for name, definition in sorted(known.items())
-                 if _organisation(name) == organisation and form_kind(name) == kind), None)
+def candidates(file: str, known: dict[str, list[FormDefinition]]) -> list[FormDefinition]:
+    """The known versions of the form ``file`` names, the likeliest first: that version itself,
+    then the nearest older ones, then the nearest newer ones. The form is found by its family,
+    else by its organisation and kind ("MAGNET Situation Report (SitRep) v1.0.3.html" is a
+    MAGNET SitRep)."""
+    family, version = form_family(file)
+    versions = known.get(family)
+    if versions is None:
+        organisation, kind = _organisation(file), form_kind(file)
+        if kind == "FORM" or not organisation:
+            return []
+        versions = next((found for name, found in sorted(known.items())
+                         if _organisation(name) == organisation and form_kind(name) == kind), [])
+    if not version:                          # no version in its name: the newest first
+        return sorted(versions, key=lambda item: item.version, reverse=True)
+    older = sorted((item for item in versions if item.version <= version), key=lambda item: item.version, reverse=True)
+    newer = sorted((item for item in versions if item.version > version), key=lambda item: item.version)
+    return older + newer
+
+
+def find_definition(file: str, known: dict[str, list[FormDefinition]]) -> FormDefinition | None:
+    """The version of the form ``file`` names, or the nearest known one."""
+    found = candidates(file, known)
+    return found[0] if found else None
 
 
 def _attribute(attributes: str, name: str) -> str:
@@ -276,6 +301,17 @@ def _from_json(record: dict) -> FormDefinition:
                           tuple(FormField(*item) for item in record["fields"]))
 
 
+def by_family(definitions) -> dict[str, list[FormDefinition]]:
+    """Every version of each form, oldest first; of two copies of one version, the first."""
+    chosen: dict[tuple[str, tuple[int, ...]], FormDefinition] = {}
+    for definition in definitions:
+        chosen.setdefault((definition.family, definition.version), definition)
+    families: dict[str, list[FormDefinition]] = {}
+    for (family, _version), definition in sorted(chosen.items()):
+        families.setdefault(family, []).append(definition)
+    return families
+
+
 def newest(definitions) -> dict[str, FormDefinition]:
     """The newest version of each form."""
     chosen: dict[str, FormDefinition] = {}
@@ -286,13 +322,21 @@ def newest(definitions) -> dict[str, FormDefinition]:
     return chosen
 
 
-def read_folder(folder: Path) -> list[FormDefinition]:
-    """The forms in one folder (not its subfolders: FLMSG's own Archive holds old versions)."""
+def _copy(path: Path) -> bool:
+    return bool(re.search(r"copy|old\b", path.stem, re.IGNORECASE))
+
+
+def read_folder(folder: Path, archive: bool = True) -> list[FormDefinition]:
+    """The forms in a folder and its ``Archive`` subfolder (FLMSG's place for old versions):
+    those in the folder first, and of each folder's, copies ("… copy.html", "-OLD") last."""
     found = []
-    try:
-        paths = sorted(path for path in folder.iterdir() if path.suffix.lower() in (".html", ".htm"))
-    except OSError:
-        return found
+    paths: list[Path] = []
+    for place in (folder, folder / "Archive") if archive else (folder,):
+        try:
+            paths += sorted((path for path in place.iterdir() if path.suffix.lower() in (".html", ".htm")),
+                            key=lambda path: (_copy(path), path.name))
+        except OSError:
+            continue
     for path in paths:
         try:
             found.append(parse_form(path.read_text(encoding="utf-8", errors="replace"), path.name))
@@ -302,15 +346,21 @@ def read_folder(folder: Path) -> list[FormDefinition]:
 
 
 @lru_cache(maxsize=4)
-def definitions(folder: str | None = str(CUSTOM_FOLDER)) -> dict[str, FormDefinition]:
-    """The newest version of each known form: S2 Watch's own, or a newer one in ``folder``."""
+def versions(folder: str | None = str(CUSTOM_FOLDER)) -> dict[str, list[FormDefinition]]:
+    """Every known version of each form: S2 Watch's own and those installed in ``folder``
+    (S2 Watch's copy of a version comes first)."""
     carried = []
     try:
         carried = [_from_json(record) for record in json.loads(DATA.read_text(encoding="utf-8"))]
     except (OSError, ValueError):
         pass
     local = read_folder(Path(folder).expanduser()) if folder else []
-    return newest([*carried, *local])
+    return by_family([*carried, *local])
+
+
+def definitions(folder: str | None = str(CUSTOM_FOLDER)) -> dict[str, FormDefinition]:
+    """The newest known version of each form."""
+    return {family: found[-1] for family, found in versions(folder).items()}
 
 
 def role_of(label: str) -> str | None:
@@ -326,6 +376,20 @@ def _unescape(value: str) -> str:
     return value.replace("\\n", "\n").replace('\\"', '"').strip()
 
 
+def _misfits(definition: FormDefinition, values: list[tuple[str, str]]) -> int:
+    """How many values are words where ``definition`` has a list: a sign it numbers its fields
+    differently from the version that sent them."""
+    return sum(1 for field_id, value in values
+               if (form_field := definition.field(field_id)) and form_field.options
+               and choose(form_field, value) is None)
+
+
+def _fitting(found: list[FormDefinition], values: list[tuple[str, str]]) -> FormDefinition | None:
+    """The first of the likely versions whose lists fit the message's values; None when none
+    does (a version S2 Watch doesn't know, numbered differently: shown by field number)."""
+    return next((definition for definition in found if _misfits(definition, values) < 2), None)
+
+
 def decode(raw: str, folder: str | None = str(CUSTOM_FOLDER)) -> DecodedForm | None:
     """The form's fields with their labels and chosen values, or None when ``raw`` isn't a
     custom form. A form S2 Watch doesn't know still decodes, with its fields' numbers."""
@@ -333,7 +397,6 @@ def decode(raw: str, folder: str | None = str(CUSTOM_FOLDER)) -> DecodedForm | N
     if not lines or not lines[0].startswith("CUSTOM_FORM,"):
         return None
     file = lines[0].split(",", 1)[1].strip()
-    definition = find_definition(file, definitions(folder))
     values: list[tuple[str, str]] = []
     for line in lines[1:]:
         found = _LINE.match(line)
@@ -341,6 +404,7 @@ def decode(raw: str, folder: str | None = str(CUSTOM_FOLDER)) -> DecodedForm | N
             values.append((found.group(1), found.group(2)))
         elif values:                       # a value that went on over a real line break
             values[-1] = (values[-1][0], f"{values[-1][1]}\n{line}")
+    definition = _fitting(candidates(file, versions(folder)), values)
     order = {item.id: index for index, item in enumerate(definition.fields)} if definition else {}
     given = {field_id for field_id, _value in values}
     for form_field in definition.fields if definition else ():
@@ -348,15 +412,6 @@ def decode(raw: str, folder: str | None = str(CUSTOM_FOLDER)) -> DecodedForm | N
         if form_field.colour and form_field.id not in given and "" in form_field.options:
             values.append((form_field.id, ""))
     values.sort(key=lambda pair: (order.get(pair[0], len(order)), pair[0]))
-    if definition is not None:
-        # An older version that numbers its fields differently (MAGNET StatRep 1.1.0 has no
-        # Event Type) puts words where the newest has a list: its fields are shown by number.
-        misfits = sum(1 for field_id, value in values
-                      if (form_field := definition.field(field_id)) and form_field.options
-                      and choose(form_field, value) is None)
-        if misfits >= 2:
-            definition, order = None, {}
-            values.sort()
     entries, conditions, roles = [], [], {}
     longest = ("", "")
     for field_id, value in values:

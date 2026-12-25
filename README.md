@@ -366,12 +366,16 @@ full (a FLMSG file's header and text, JS8Call's frequency and SNR, the fields), 
 (`SQLiteStore.station_messages`) and a QSL ready to copy for a FLMSG report received, or for a
 message asking to confirm one (`SQLiteStore.find_flmsg`).
 
-FLMSG custom forms are read by their labels (`s2_watch/flmsg_forms.py`): the newest version
-of each form only, S2 Watch's own copy (`s2_watch/data/flmsg_forms.json`, written by
-`python3 tools/make_flmsg_forms.py` from `~/.nbems/CUSTOM`) or a newer one in that folder.
-Older versions' short codes are matched to the newest's choices (`R`, `T`, `TM`, `G`, `06`);
-a message with words in two or more of the newest version's list fields was numbered by
-another version and is shown by field number. Commstat, MagCommstat and JS8SuperSpotter
+FLMSG custom forms are read by their labels (`s2_watch/flmsg_forms.py`), each message with
+the version of the form it names: stations use old and new versions side by side, and
+versions number their fields differently (MAGNET's 1.1.2 StatRep and General dropped
+Precedence). S2 Watch carries every version it knows (`s2_watch/data/flmsg_forms.json`,
+written by `python3 tools/make_flmsg_forms.py` from `~/.nbems/CUSTOM` and its `Archive`
+folder) and adds those installed in that folder. A version it lacks is read with the
+nearest one (older first, then newer) whose list fields fit the message; a message with
+words in two or more list fields of every candidate is shown by field number. Older
+forms' short codes are matched to the choices (`R`, `T`, `TM`, `G`, `06`), and 1.1.2's
+"PP – Priority (ahead of routine, same day)" is shown as Priority. Commstat, MagCommstat and JS8SuperSpotter
 StatReps bring their 12 conditions (1 Green, 2 Yellow, 3 Red, 4 Unknown); fields a source
 adds later reach messages saved before when they are read again.
 
